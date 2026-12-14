@@ -90,6 +90,9 @@
 | `command_reload` | — | reload |
 | `command_zoom` | `level: 130` | زوم % (فوري) |
 | `command_font` | `level: 115` | حجم الخط % (فوري) |
+| `command_assist` | — | يبدأ سؤال صوتي لـ Assist |
+| `command_reboot` | — | إعادة تشغيل (روت) |
+| `command_update` | `url` اختياري (افتراضي `/local/ha-wall.apk`) | ينزّل APK وينصبه بـ `pm install -r` عبر stdin (روت) |
 | أي نص ثاني | `title` اختياري | يشغّل الشاشة ويطلع تنبيه |
 
 القناة: websocket على `/api/websocket` بـ `mobile_app/push_notification_channel` (التسجيل فيه `push_websocket_channel: true`).
@@ -98,6 +101,11 @@
 - **Zoom %**: يعيد كتابة `<meta name=viewport>` (عرض = عرض الشاشة ÷ الزوم، و`initial-scale` = الزوم) → الصفحة تنرسم أضيق وتتكبّر بدون scroll أفقي. فوري، ويتعاد حسابه وي تدوير الشاشة.
 - **Font size %**: `WebSettings.textZoom` → فوري.
 - ملاحظة: الزوم "يقفز" عند حد معين لأن HA يغيّر **عدد الأعمدة** حسب العرض. الحل بتصميم الداشبورد (القسم 8) واستخدام Font للتدرج الناعم.
+
+### المساعد الصوتي (Assist)
+- زر مايك يسار تحت → `AudioRecord` 16kHz mono → websocket `assist_pipeline/run` (stt→tts)، الصوت binary frames تبدأ بـ `stt_binary_handler_id`، وفريم فيه بس الـ id ينهي الصوت. VAD من HA. الرد يشتغل بـ `MediaPlayer` من `tts_output.url`.
+- `conversation_id` ينحفظ حتى الأسئلة المتتالية تتذكر السياق. الحد الأقصى للجلسة 30 ثانية.
+- ماكو أي شي يشتغل بين الجلسات.
 
 ### Wi-Fi keep-alive
 - Fire OS (MediaTek) كان يتجاهل `WifiLock HIGH_PERF` ويدخل الواي فاي بوضع نوم → ping من 100 لـ 900ms وpacket loss. على LineageOS لازم نعيد الفحص: إذا الـ ping زين وهي Off، خليها Off.
@@ -121,6 +129,10 @@ app/src/main/java/com/taqi/hawall/
 ├── MotionDetector.kt  Camera2 motion detection
 ├── ScreenController.kt AdminReceiver + wake/off + AppState
 ├── WifiKeepAlive.kt   UDP keep-alive
+├── LightMonitor.kt    حساس الإضاءة (throttled)
+├── Assist.kt          مايك → HA Assist pipeline
+├── Root.kt            su helper (اختياري)
+├── Updater.kt         OTA من HA (روت)
 └── BootReceiver.kt    boot + MY_PACKAGE_REPLACED
 res/xml/device_admin.xml  سياسة force-lock فقط
 ha/automations/*.yaml     أتمتة الشحن للتابلتات الثلاث
@@ -224,6 +236,15 @@ adb shell am start -n com.taqi.hawall/.KioskActivity
   ```
   حتى 3 sections يملون العرض (الافتراضي 4 أعمدة → عمود فارغ، وسبب قفزة الزوم).
 
+### السطوع التلقائي
+- blueprint `ha/blueprints/automation/hawall/auto_brightness.yaml` + أتمتة لكل تابلت `ha/automations/*_tablet_brightness.yaml`.
+- المعادلة: `min + (max-min) × log10(lux+1)/log10(max_lux+1)` → 0lx=15، 5lx=87، 50lx=172، 400lx+=255 (تم فحصها بـ template بـ HA).
+
+### حد الشحن من النظام
+- LineageOS عنده **Settings ← Battery ← Charging control** (وضع Limit مثلاً 80٪)، بس يطلع **فقط إذا الجهاز بيه دعم HAL** (`vendor.lineage.health`). ما لكيت تأكيد أن build مال trona يدعمه، فلازم تشوفه بالتابلت نفسه.
+- إذا موجود: فعّله مرة وحدة بكل تابلت (Limit 80٪)، وهو أدق من الريلي ويشتغل حتى إذا HA طافي. خلي أتمتة الريلي احتياط.
+- إذا مو موجود: التطبيق ما يكدر يضيفه. الخيار الوحيد بالروت هو module مثل ACC (يكتب على sysfs مال الشاحن)، ونتيجته على MT8183 مو مضمونة. فالريلي يبقى الحل الأساسي.
+
 ### MCP
 - اتصال Claude بـ HA يشوف بس الكيانات المسموح بيها لـ Assist (**Settings ← Voice assistants ← Expose**).
 
@@ -287,4 +308,5 @@ adb shell am start -n com.taqi.hawall/.KioskActivity
 - [ ] التأكد أن الكاميرا تكشف حركة والشاشة مطفية كلياً (attribute `camera`)؛ إذا لا → وضع التعتيم.
 - [ ] فصل VLAN لشبكة الـ IoT (مقترح).
 - [ ] ترقية GWN7670 لـ 1.0.27.18 عند توفرها.
-- أفكار: OTA تحديث التطبيق من HA. (نوافذ `alert/confirm` صارت تشتغل وي WebView.)
+- [ ] فحص **Charging control** بإعدادات LineageOS بكل تابلت.
+- [ ] نسخ blueprint السطوع والأتمتات لـ HA. (نوافذ `alert/confirm` صارت تشتغل وي WebView.)

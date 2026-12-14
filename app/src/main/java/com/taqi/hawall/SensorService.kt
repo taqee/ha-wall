@@ -161,6 +161,9 @@ class SensorService : Service() {
      *   command_screen_on | command_screen_off | command_reload
      *   command_brightness  (data.level 0-255, or -1 for system)
      *   command_url         (data.url, e.g. /lovelace/cameras)
+     *   command_reboot      (root)
+     *   command_update      (root; data.url optional, default <HA>/local/ha-wall.apk)
+     *   command_assist      (start listening for a voice command)
      * Anything else: wakes the screen and shows the message as a toast.
      */
     private fun onCommand(message: String, data: JSONObject?) {
@@ -186,6 +189,19 @@ class SensorService : Service() {
                 prefs.fontPercent = level
                 runCatching { applyZoomAndFont(this) }
             }
+            "command_assist" -> {
+                ScreenController.wake(this)
+                main.postDelayed({ KioskActivity.current?.startAssist() }, 500)
+            }
+            "command_reboot" -> io.execute {
+                if (!Root.run("svc power reboot || reboot")) toast("Reboot needs root (su)")
+            }
+            "command_update" -> {
+                // data.url optional; default <HA>/local/ha-wall.apk
+                val url = data?.optString("url").orEmpty()
+                toast("Updating HA Wall…")
+                io.execute { val r = Updater.update(this, url); Log.i(TAG, r); toast(r) }
+            }
             "command_url" -> {
                 val url = data?.optString("url").orEmpty()
                 if (url.isNotEmpty()) {
@@ -201,6 +217,8 @@ class SensorService : Service() {
             }
         }
     }
+
+    private fun toast(text: String) = main.post { Toast.makeText(this, text, Toast.LENGTH_LONG).show() }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_PUSH_NOW) scheduleSend(0)

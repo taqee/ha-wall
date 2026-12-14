@@ -96,6 +96,16 @@ class Prefs(context: Context) {
         get() = sp.getInt("keepalive_mode", 1)
         set(v) = sp.edit().putInt("keepalive_mode", v.coerceIn(0, 2)).apply()
 
+    /** Floating mic button for HA Assist (voice commands). */
+    var assistButton: Boolean
+        get() = sp.getBoolean("assist_button", true)
+        set(v) = sp.edit().putBoolean("assist_button", v).apply()
+
+    /** Assist pipeline id; empty = HA's preferred pipeline. */
+    var assistPipeline: String
+        get() = sp.getString("assist_pipeline", "")!!.trim()
+        set(v) = sp.edit().putString("assist_pipeline", v.trim()).apply()
+
     val isConfigured: Boolean get() = haUrl.startsWith("http")
 
     val startUrl: String

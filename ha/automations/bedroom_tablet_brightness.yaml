@@ -1,0 +1,10 @@
+alias: Bedroom Tablet auto brightness
+description: سطوع تابلت غرفة النوم حسب ضوء الغرفة (blueprint hawall/auto_brightness.yaml)
+use_blueprint:
+  path: hawall/auto_brightness.yaml
+  input:
+    light_sensor: sensor.bedroom_light_level
+    notify_service: notify.mobile_app_bedroom
+    min_brightness: 15
+    max_brightness: 255
+    max_lux: 400

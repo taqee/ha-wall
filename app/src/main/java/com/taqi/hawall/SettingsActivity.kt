@@ -42,6 +42,8 @@ class SettingsActivity : Activity() {
     private lateinit var sens: EditText
     private lateinit var offAfter: EditText
     private lateinit var status: TextView
+    private lateinit var assistOn: CheckBox
+    private lateinit var pipeline: EditText
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -98,6 +100,12 @@ class SettingsActivity : Activity() {
 
         keepOn = CheckBox(this).apply { text = "Keep screen on"; isChecked = prefs.keepScreenOn }
         col.addView(keepOn)
+
+        col.addView(TextView(this).apply { text = "Voice (Assist)"; textSize = 18f; setPadding(0, pad * 2, 0, 0) })
+        assistOn = CheckBox(this).apply { text = "Mic button (bottom-left) → Home Assistant Assist"; isChecked = prefs.assistButton }
+        col.addView(assistOn)
+        label("Assist pipeline id (optional, empty = preferred)")
+        pipeline = field("", prefs.assistPipeline)
 
         col.addView(TextView(this).apply { text = "Motion & screen"; textSize = 18f; setPadding(0, pad * 2, 0, 0) })
         motionOn = CheckBox(this).apply { text = "Camera motion detection"; isChecked = prefs.motionEnabled }
@@ -183,6 +191,8 @@ class SettingsActivity : Activity() {
         prefs.fontPercent = font.text.toString().toIntOrNull() ?: 100
         prefs.zoomPercent = zoom.text.toString().toIntOrNull() ?: 100
         runCatching { applyZoomAndFont(this) }   // live, no restart
+        prefs.assistButton = assistOn.isChecked
+        prefs.assistPipeline = pipeline.text.toString()
         prefs.motionEnabled = motionOn.isChecked
         prefs.wakeOnMotion = wakeOn.isChecked
         prefs.fullScreenOff = fullOff.isChecked

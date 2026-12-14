@@ -1,0 +1,10 @@
+alias: Kitchen Tablet auto brightness
+description: سطوع تابلت المطبخ حسب ضوء الغرفة (blueprint hawall/auto_brightness.yaml)
+use_blueprint:
+  path: hawall/auto_brightness.yaml
+  input:
+    light_sensor: sensor.kitchen_light_level
+    notify_service: notify.mobile_app_kitchen
+    min_brightness: 15
+    max_brightness: 255
+    max_lux: 400

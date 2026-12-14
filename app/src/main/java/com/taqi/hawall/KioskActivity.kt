@@ -49,6 +49,10 @@ class KioskActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var dimOverlay: View
     private var webView: WebView? = null
+    private var assist: Assist? = null
+    private var micButton: android.widget.ImageButton? = null
+    private var assistBubble: TextView? = null
+    private val hideBubble = Runnable { assistBubble?.visibility = View.GONE }
 
     private var inError = false
     private var retryDelayMs = INITIAL_RETRY_MS
@@ -106,6 +110,7 @@ class KioskActivity : Activity() {
         netCallback?.let { cb ->
             runCatching { (getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager).unregisterNetworkCallback(cb) }
         }
+        assist?.stop()
         destroyWebView()
         super.onDestroy()
     }
@@ -117,7 +122,8 @@ class KioskActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQ_CAMERA && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+        val cam = permissions.indexOf(Manifest.permission.CAMERA)
+        if (requestCode == REQ_CAMERA && cam >= 0 && grantResults.getOrNull(cam) == PackageManager.PERMISSION_GRANTED) {
             // Restart the service so it starts the camera with the right foreground type.
             stopService(Intent(this, SensorService::class.java))
             SensorService.start(this, pushNow = true)
@@ -178,11 +184,11 @@ class KioskActivity : Activity() {
     }
 
     private fun askCameraPermissionIfNeeded() {
-        if (prefs.motionEnabled && Build.VERSION.SDK_INT >= 23 &&
-            checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED
-        ) {
-            requestPermissions(arrayOf(Manifest.permission.CAMERA), REQ_CAMERA)
-        }
+        val want = mutableListOf<String>()
+        if (prefs.motionEnabled) want += Manifest.permission.CAMERA
+        if (prefs.assistButton) want += Manifest.permission.RECORD_AUDIO
+        val missing = want.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        if (missing.isNotEmpty()) requestPermissions(missing.toTypedArray(), REQ_CAMERA)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -242,6 +248,8 @@ class KioskActivity : Activity() {
         }
         root.addView(corner, FrameLayout.LayoutParams(size, size, Gravity.BOTTOM or Gravity.END))
 
+        if (prefs.assistButton) addAssistButton(size)
+
         setContentView(root)
     }
 
@@ -268,6 +276,73 @@ class KioskActivity : Activity() {
                 or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
                 or View.SYSTEM_UI_FLAG_LAYOUT_STABLE)
         }
+    }
+
+    // ---------------------------------------------------------------- assist (voice)
+
+    private fun addAssistButton(size: Int) {
+        val margin = dp(16)
+        val btn = android.widget.ImageButton(this).apply {
+            setImageResource(android.R.drawable.ic_btn_speak_now)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor(MIC_IDLE)
+            }
+            alpha = 0.85f
+            contentDescription = "Assist"
+            setOnClickListener { startAssist() }
+        }
+        root.addView(btn, FrameLayout.LayoutParams(size, size, Gravity.BOTTOM or Gravity.START).apply {
+            setMargins(margin, 0, 0, margin)
+        })
+        val bubble = TextView(this).apply {
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+            setPadding(dp(16), dp(10), dp(16), dp(10))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(16).toFloat()
+                setColor(Color.argb(220, 30, 30, 30))
+            }
+            visibility = View.GONE
+        }
+        root.addView(bubble, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM or Gravity.START).apply { setMargins(margin, 0, margin, size + margin * 2) })
+        micButton = btn
+        assistBubble = bubble
+    }
+
+    /** Mic button or command_assist. A second press cancels. */
+    fun startAssist() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_CAMERA)
+            return
+        }
+        ScreenController.touch()
+        if (AppState.dimmed) { setDimmed(false); AppState.changed() }
+        val a = assist ?: Assist(this, ::onAssistState).also { assist = it }
+        a.start()
+    }
+
+    private fun onAssistState(state: Assist.State, text: String?) {
+        ScreenController.touch()
+        val color = when (state) {
+            Assist.State.LISTENING -> MIC_LISTENING
+            Assist.State.CONNECTING, Assist.State.THINKING, Assist.State.SPEAKING -> MIC_BUSY
+            else -> MIC_IDLE
+        }
+        (micButton?.background as? android.graphics.drawable.GradientDrawable)?.setColor(color)
+        val bubble = assistBubble ?: return
+        main.removeCallbacks(hideBubble)
+        val shown = text ?: when (state) {
+            Assist.State.LISTENING -> "Listening…"
+            Assist.State.CONNECTING -> "…"
+            else -> null
+        }
+        if (shown != null) {
+            bubble.text = shown
+            bubble.visibility = View.VISIBLE
+        }
+        if (state == Assist.State.DONE || state == Assist.State.ERROR) main.postDelayed(hideBubble, 6_000)
     }
 
     // ---------------------------------------------------------------- webview
@@ -460,6 +535,9 @@ class KioskActivity : Activity() {
         private const val INITIAL_RETRY_MS = 5_000L
         private const val MAX_RETRY_MS = 60_000L
         private const val REQ_CAMERA = 7
+        private val MIC_IDLE = Color.argb(200, 3, 169, 244)       // HA blue
+        private val MIC_LISTENING = Color.argb(230, 229, 57, 53)  // red while the mic is open
+        private val MIC_BUSY = Color.argb(200, 120, 120, 120)
 
         /** The running kiosk, so the service can dim / reload / navigate it. */
         @Volatile var current: KioskActivity? = null

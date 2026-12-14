@@ -168,6 +168,24 @@ service: notify.mobile_app_wall_tablet
 data:
   message: command_reload
 
+# ابدأ سؤال صوتي لـ Assist (كأنك ضغطت زر المايك)
+service: notify.mobile_app_wall_tablet
+data:
+  message: command_assist
+
+# إعادة تشغيل التابلت (يحتاج روت)
+service: notify.mobile_app_wall_tablet
+data:
+  message: command_reboot
+
+# تحديث التطبيق من HA (يحتاج روت). حط الـ APK بـ /config/www/ha-wall.apk
+# الرابط اختياري، الافتراضي /local/ha-wall.apk
+service: notify.mobile_app_wall_tablet
+data:
+  message: command_update
+  data:
+    url: /local/ha-wall.apk
+
 # أي رسالة ثانية تشغّل الشاشة وتطلع كتنبيه على الشاشة
 service: notify.mobile_app_wall_tablet
 data:
@@ -193,7 +211,21 @@ action:
 
 ---
 
-## 5) أتمتة حماية البطارية (مقترحة)
+## 5) المساعد الصوتي (Assist)
+- زر مايك صغير بالزاوية **اليسار التحتانية** (تكدر تطفيه من الإعدادات). اضغطه واحچي، والتطبيق يبعث الصوت مباشرة لـ **Assist pipeline** مال HA، ويشغّل الرد الصوتي. ضغطة ثانية تلغي.
+- ما يعتمد على غوغل ولا على متصفح: التطبيق يسجّل الصوت (16kHz) ويبعثه بالـ websocket مال HA. HA هو اللي يحس متى خلصت كلام (VAD).
+- يحتاج pipeline بيه STT وTTS (مثلاً Whisper وPiper محلي، أو Home Assistant Cloud). إذا تريد pipeline غير الافتراضي، حط الـ id مالته بالإعدادات.
+- ما ياكل رام بين الأسئلة: الاتصال والمايك يشتغلون بس وقت الضغط.
+- أول مرة يطلب صلاحية المايك، أو: `adb shell pm grant com.taqi.hawall android.permission.RECORD_AUDIO`
+
+## 6) الروت (اختياري)
+`command_reboot` و`command_update` يحتاجن `su` (Magisk أو KernelSU). أول مرة ينفذ أمر، لازم توافق على طلب الروت بالتابلت. بدون روت يطلع تنبيه وما يصير شي، وباقي التطبيق يشتغل عادي.
+- **التحديث من HA:** انسخ الـ APK الجديد لـ `/config/www/ha-wall.apk` وابعث `command_update`. التطبيق ينزله وينصبه بـ `pm install -r` ويرجع يفتح وحده. أندرويد يرفض أي APK مو موقّع بنفس المفتاح.
+
+## 7) السطوع التلقائي من HA
+blueprint بـ `ha/blueprints/automation/hawall/auto_brightness.yaml` (انسخه لـ `/config/blueprints/automation/hawall/`)، والأتمتات الجاهزة للتابلتات الثلاث بـ `ha/automations/*_tablet_brightness.yaml`. يحوّل الـ lux لسطوع بمنحنى لوغاريتمي (الحد الأدنى 15 بالظلام، 255 من 400lx وفوك)، ويبعثه بـ `command_brightness`.
+
+## 8) أتمتة حماية البطارية (مقترحة)
 التابلت المعلّق ومربوط شحن 24 ساعة، البطارية مالته تنفخ. ركّب له سوكت ذكي وخلي HA يشحنه بين 20 و80٪:
 
 ```yaml
