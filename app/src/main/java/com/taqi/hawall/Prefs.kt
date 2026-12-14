@@ -34,6 +34,11 @@ class Prefs(context: Context) {
         get() = sp.getString("webhook_id", null)
         set(v) = sp.edit().putString("webhook_id", v).apply()
 
+    /** App version last accepted by HA's update_registration ("" = not yet). */
+    var registeredVersion: String
+        get() = sp.getString("registered_version", "") ?: ""
+        set(v) = sp.edit().putString("registered_version", v).apply()
+
     var sensorsRegistered: Boolean
         get() = sp.getBoolean("sensors_registered", false)
         set(v) = sp.edit().putBoolean("sensors_registered", v).apply()
@@ -194,7 +199,7 @@ class Prefs(context: Context) {
         }
 
     fun clearRegistration() {
-        sp.edit().remove("webhook_id").putBoolean("sensors_registered", false).apply()
+        sp.edit().remove("webhook_id").remove("registered_version").putBoolean("sensors_registered", false).apply()
     }
 
     companion object {

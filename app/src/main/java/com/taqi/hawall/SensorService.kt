@@ -110,6 +110,7 @@ class SensorService : Service() {
     private val heartbeat = object : Runnable {
         override fun run() {
             scheduleSend(0)
+            syncRegistration()
             main.postDelayed(this, prefs.heartbeatMinutes * 60_000L)
         }
     }
@@ -152,9 +153,19 @@ class SensorService : Service() {
             onSignificantChange = { main.post { scheduleSend(500) } },
         ).also { it.start() }
 
-        io.execute { runCatching { client.updateRegistration() } }
-        main.post(heartbeat)
+        main.post(heartbeat)   // also sends update_registration (app version) until HA accepts it
         main.postDelayed(idleLoop, 2_000)
+    }
+
+    /** Tells HA the current app version once per version; retried every heartbeat until it works. */
+    private fun syncRegistration() {
+        val v = appVersionName(this)
+        if (prefs.registeredVersion == v) return
+        io.execute {
+            runCatching { client.updateRegistration() }
+                .onSuccess { prefs.registeredVersion = v }
+                .onFailure { Log.w(TAG, "update_registration failed: ${it.message}") }
+        }
     }
 
     /** Hand waved over the light sensor while the screen was off. */

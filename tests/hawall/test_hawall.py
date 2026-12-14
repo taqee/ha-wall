@@ -283,3 +283,15 @@ async def test_update_failure_reported_by_tablet(hass, tablet, tmp_path):
     st = hass.states.get("update.wall_tablet_app")
     assert st.attributes["in_progress"] is False
     assert "needs root" in st.attributes["release_summary"]
+
+
+
+async def test_version_from_app_started_sensor(hass, tablet):
+    """Registration still says 34 (update_registration didn't get through), the app says 46."""
+    dev, fake = tablet
+    set_app_version(hass, dev, "1.0.34")
+    er.async_get(hass).async_get_or_create("sensor", "mobile_app", f"{WH}_app_started", suggested_object_id="kitchen_app_started", device_id=dev.id)
+    hass.states.async_set("sensor.kitchen_app_started", "2026-12-14T15:24:50+00:00", {"app_version": "1.0.46"})
+    entry = await _setup(hass, dev)
+    assert entry.runtime_data.tablet.app_version == "1.0.46"
+    assert hass.states.get("update.wall_tablet_app").attributes["installed_version"] == "1.0.46"

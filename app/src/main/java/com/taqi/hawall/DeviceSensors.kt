@@ -250,6 +250,9 @@ object DeviceSensors {
             uniqueId = "app_started", name = "App Started", type = "sensor",
             state = iso(AppState.appStartedAt), icon = "mdi:application-cog",
             deviceClass = "timestamp", entityCategory = "diagnostic",
+            // The HA Wall integration reads this, so the version is right even if the
+            // registration update (app_version) didn't get through.
+            attributes = JSONObject().put("app_version", appVersionName(context)),
         )
         return list
     }
@@ -331,3 +334,7 @@ object DeviceSensors {
         }
     }
 }
+
+internal fun appVersionName(context: Context): String = try {
+    context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.0"
+} catch (_: Exception) { "1.0" }

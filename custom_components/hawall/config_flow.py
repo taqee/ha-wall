@@ -45,6 +45,7 @@ from .const import (
     FEAT_OFFLINE,
     MOBILE_APP,
 )
+from .tablet import device_entry_ids
 
 OPTIONAL_ENTITIES = (CONF_DOORBELL_SENSOR, CONF_DOORBELL_CAMERA, CONF_DOORBELL_PATH, CONF_RELAY, CONF_TEMPERATURE, CONF_HUMIDITY, CONF_WEATHER, CONF_LIGHTS, CONF_SWITCHES)
 
@@ -139,7 +140,7 @@ class HaWallConfigFlow(ConfigFlow, domain=DOMAIN):
             dev = dr.async_get(self.hass).async_get(user_input[CONF_DEVICE_ID])
             if dev is None or not any(
                 (e := self.hass.config_entries.async_get_entry(eid)) and e.domain == MOBILE_APP
-                for eid in dev.config_entries
+                for eid in device_entry_ids(dev)
             ):
                 errors[CONF_DEVICE_ID] = "not_mobile_app"
             else:
