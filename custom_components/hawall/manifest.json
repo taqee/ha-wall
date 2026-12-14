@@ -1,0 +1,13 @@
+{
+  "domain": "hawall",
+  "name": "HA Wall",
+  "codeowners": ["@taqee"],
+  "config_flow": true,
+  "dependencies": ["mobile_app"],
+  "documentation": "https://github.com/taqee/ha-wall",
+  "integration_type": "device",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/taqee/ha-wall/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}
