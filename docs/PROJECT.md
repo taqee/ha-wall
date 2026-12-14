@@ -78,6 +78,8 @@
 ### الحركة والشاشة
 - الكاميرا الأمامية بدقة واطية ~4 fps (Camera2، بدون معاينة، ما تنحفظ صور)، مقارنة شبكة 32×24 بين الفريمات، تحتاج فريمين متتاليين حتى تعتبرها حركة.
 - حركة → تشتغل الشاشة + `motion = on`.
+- **وضع الساعة** (`ClockView`، الافتراضي): وقت الخمول تطلع ساعة native (Roboto Thin + تاريخ عربي ar-IQ + سطر من HA)، سطوع 12/255، drift ضد الطبع. لمسة/حركة/تلويحة → الداشبورد. attribute `clock` بسنسر Screen On.
+- **الإطفاء الليلي:** `night_start`/`night_end` لكل تابلت (غرفة النوم: 22:00–07:00). بالليل الخمول = `lockNow` والحركة/التلويحة ما تشغّل.
 - **تلويحة اليد** (`LightMonitor`، مفعّل افتراضياً): بس والشاشة مطفية. baseline يتبع الضوء ببطء؛ هبوط لأقل من 40٪ منه ثم رجوع لـ 70٪ خلال 1.2s = تلويحة (cooldown 3s). هبوط يبقى أكثر من 1.2s = ضوء انطفى → baseline جديد. ما يشتغل تحت 3 lx. الحساس on-change فالكلفة تقريباً صفر.
 - بدون حركة/لمس لمدة N ثانية (افتراضي 120) → **إطفاء حقيقي** بـ `DevicePolicyManager.lockNow()` (Device Admin)، أو تعتيم لحد السواد إذا Device Admin مو مفعّل.
 
@@ -92,6 +94,9 @@
 | `command_zoom` | `level: 130` | زوم % (فوري) |
 | `command_font` | `level: 115` | حجم الخط % (فوري) |
 | `command_assist` | — | يبدأ سؤال صوتي لـ Assist |
+| `command_clock_text` | `text` | سطر تحت الساعة (فارغ يمسحه) |
+| `command_clock` | `mode: clock/off` | شنو يصير وقت الخمول |
+| `command_night` | `start`, `end` (HH:mm) | الإطفاء الليلي (start فارغ يلغيه) |
 | `command_reboot` | — | إعادة تشغيل (روت) |
 | `command_update` | `url` اختياري (افتراضي `/local/ha-wall.apk`) | ينزّل APK وينصبه بـ `pm install -r` عبر stdin (روت) |
 | أي نص ثاني | `title` اختياري | يشغّل الشاشة ويطلع تنبيه |
@@ -316,4 +321,5 @@ adb shell am start -n com.taqi.hawall/.KioskActivity
 - [ ] فصل VLAN لشبكة الـ IoT (مقترح).
 - [ ] ترقية GWN7670 لـ 1.0.27.18 عند توفرها.
 - [ ] فحص **Charging control** بإعدادات LineageOS بكل تابلت.
-- [ ] نسخ blueprint السطوع والأتمتات لـ HA. (نوافذ `alert/confirm` صارت تشتغل وي WebView.)
+- [ ] نسخ blueprint السطوع والأتمتات لـ HA.
+- [ ] تابلت غرفة النوم: Night from 22:00 to 07:00 بالإعدادات. (نوافذ `alert/confirm` صارت تشتغل وي WebView.)
