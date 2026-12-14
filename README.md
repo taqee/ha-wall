@@ -1,6 +1,6 @@
 # HA Wall — لانشر Home Assistant للتابلت الحائطي (LineageOS)
 
-> 📘 الملخص الكامل للمشروع (الشبكة، الأتمتة، الدروس، خطوات التجهيز): [docs/PROJECT.md](docs/PROJECT.md) — وأتمتة الشحن بـ [ha/automations](ha/automations)
+> 📘 الملخص الكامل للمشروع (الشبكة، الأتمتة، الدروس، خطوات التجهيز): [docs/PROJECT.md](docs/PROJECT.md) — وأتمتة الشحن بـ [ha/automations](ha/automations)، أو كلها كـ integration بـ [custom_components/hawall](custom_components/hawall) (القسم 11)
 
 تطبيق أندرويد خفيف يفتح داشبورد Home Assistant بـ **System WebView** مال النظام (LineageOS يجي وي WebView مبني على Chromium ويتحدث وي كل تحديث للروم). **ما يحتاج خدمات غوغل** (GMS / Play Services) نهائياً. ويسجّل التابلت بـ HA كجهاز **Mobile App** ويبعث سنسرات البطارية.
 
@@ -305,15 +305,8 @@ data:
 ```
 المفاتيح: `brightness`, `screen_off_seconds`, `idle_clock`, `clock_theme`, `clock_brightness`, `night_start`, `night_end`, `keepalive_mode`, `motion_enabled`, `motion_sensitivity`, `wake_on_motion`, `wave_wake`, `full_screen_off`, `wake_word`, `reload_hours`, `heartbeat_minutes`, `zoom`, `font`, `keep_screen_on`.
 
-### أسماء التابلتات بـ HA
-التابلتات الثلاث مسجّلة باسم الجهاز "Wall Tablet"، فخدمات الـ notify صارت:
-| التابلت | notify | السنسرات |
-|---|---|---|
-| المطبخ | `notify.mobile_app_wall_tablet` | `sensor.kitchen_*` |
-| الصالة | `notify.mobile_app_wall_tablet_2` | `sensor.hall_*` |
-| غرفة النوم | `notify.mobile_app_wall_tablet_3` | `sensor.bedroom_*` |
-> الربط مأخوذ من كيانات الـ notify بكل جهاز (`notify.wall_tablet`, `_2`, `_3`). جرّب أمر واحد على كل تابلت حتى تتأكد.
-> السنسرات الجديدة (Light Level وغيرها) راح تطلع بأسماء مثل `sensor.wall_tablet_light_level_2`. غيّر الـ entity id لـ `sensor.hall_light_level` وهكذا، مثل ما سويت للبطارية، حتى أتمتات السطوع تشتغل.
+### أسماء التابلتات بـ HA (مهم)
+التابلتات الثلاث مسجّلة باسم الجهاز "Wall Tablet"، وخدمات `notify.mobile_app_*` تنبني على هذا الاسم، فالثلاثة يشتركون بخدمة وحدة: `notify.mobile_app_wall_tablet`، وهي توصل لتابلت **واحد بس**. `_2` و`_3` ما موجودات. الحل الأسهل هو الـ integration (القسم 11): تبعث لكل تابلت بالـ webhook مالته فما يهمها الاسم.
 
 ## 10) أتمتة حماية البطارية (مقترحة)
 التابلت المعلّق ومربوط شحن 24 ساعة، البطارية مالته تنفخ. ركّب له سوكت ذكي وخلي HA يشحنه بين 20 و80٪:
@@ -338,6 +331,33 @@ action:
         sequence: [{ service: switch.turn_off, target: { entity_id: switch.tablet_plug } }]
 ```
 غيّر أسماء الـ entities حسب اسم الجهاز والسوكت عندك. وتكدر تضيف تنبيه إذا `binary_sensor.wall_tablet_is_charging` صار off وانت ما طافيه، لأن هذا معناه الشاحن انفصل.
+
+## 11) Integration لـ Home Assistant (بدل الـ YAML)
+بـ `custom_components/hawall` أكو integration تسوي كل شغل الـ YAML اللي بـ `ha/`، وتضيف أزرار وإعدادات لكل تابلت على صفحة الجهاز مالته.
+
+**التثبيت (نسخ يدوي، الريبو خاص فـ HACS ما يكدر يقراه):**
+1. انسخ مجلد `custom_components/hawall` كامل لـ `/config/custom_components/hawall` (بـ Samba أو File editor أو Studio Code Server).
+2. Restart لـ Home Assistant.
+3. Settings ← Devices & services ← Add integration ← **HA Wall**.
+4. اختار جهاز التابلت (Mobile App)، واكتب اسم الغرفة (المطبخ / الصالة / غرفة النوم).
+5. الصفحة الثانية: ريلي الشاحن، الطقس، سنسرات حرارة ورطوبة الغرفة، والميزات اللي تريدها. كررها للتابلتات الثلاث.
+6. **بعدين طفّي الأتمتات القديمة** (charging, brightness, clock cards, offline alert) حتى ما يصير شغل مكرر.
+
+**التحديث:** انسخ المجلد من جديد فوك القديم، وrestart.
+
+**شنو تعطيك لكل تابلت:**
+- أزرار: تشغيل/إطفاء الشاشة، reload، Assist، reboot، تحديث التطبيق.
+- أرقام: السطوع، سطوع الساعة، وقت الخمول، الزوم، حجم الخط، حساسية الحركة، reload كل N ساعة، heartbeat.
+- اختيارات: لون الساعة، Wi-Fi keep-alive.
+- سويجات: ساعة وقت الخمول، إطفاء بالليل (ووقت البداية والنهاية)، إطفاء حقيقي، تلويحة اليد، كشف الحركة، كلمة التنبيه، وسويجات الميزات نفسها.
+- نص "فتح صفحة": اكتب `/lovelace/cameras` ويفتحها.
+- خدمة `hawall.command` لأي أمر من أتمتة: `device_id` + `command` + `data`.
+
+**الميزات (تتغير من Configure أو من سويجاتها):**
+- **شحن 20-80:** يشغّل الريلي تحت الحد الأدنى ويطفيه فوك الأعلى. إذا التابلت ما بعث 15 دقيقة يشغّل الشحن. يتأكد كل 10 دقايق ومن يرجع الريلي بعد انقطاع الكهرباء.
+- **سطوع تلقائي** (مطفي افتراضياً): نفس منحنى الـ blueprint.
+- **بطاقات الساعة:** الطقس، حرارة ورطوبة الغرفة، عدد المصابيح والسويجات الشغالة. تنبعث إذا تغيّرت، وكل 10 دقايق على الأقل. السويجات: اللي تختارها، أو اللي عليها label `clock_switch`، وإلا الكل ما عدا الريلي وسويجات الإعدادات.
+- **تنبيه الانطفاء:** persistent notification (وتلفونك إذا حطيت خدمته) إذا ما بعث بيانات N دقيقة، ويمسحه من يرجع.
 
 ---
 

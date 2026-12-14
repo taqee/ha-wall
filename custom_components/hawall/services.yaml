@@ -1,0 +1,17 @@
+command:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: mobile_app
+          multiple: true
+    command:
+      required: true
+      example: command_screen_on
+      selector:
+        text:
+    data:
+      example: '{"level": 120}'
+      selector:
+        object:

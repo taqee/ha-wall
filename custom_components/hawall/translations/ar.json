@@ -1,0 +1,201 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "إضافة تابلت HA Wall",
+        "description": "اختار جهاز التابلت من Mobile App (تطبيق HA Wall يسجّل نفسه هيچ).",
+        "data": {
+          "device_id": "جهاز التابلت",
+          "room": "اسم الغرفة (يطلع على بطاقات الساعة)"
+        }
+      },
+      "features": {
+        "title": "الميزات",
+        "data": {
+          "relay": "سويج ريلي الشاحن",
+          "charging_control": "خلي البطارية بين الحد الأدنى والأعلى",
+          "charge_low": "يبدي يشحن عند",
+          "charge_high": "يوقف الشحن عند",
+          "clock_cards": "بطاقات شاشة الساعة",
+          "weather": "الطقس",
+          "temperature": "سنسر حرارة الغرفة",
+          "humidity": "سنسر رطوبة الغرفة",
+          "lights": "المصابيح اللي تنعد (فارغ = الكل)",
+          "switches": "السويجات اللي تنعد (فارغ = اللي عليها label clock_switch، وإلا الكل عدا الريلي)",
+          "auto_brightness": "سطوع تلقائي حسب ضوء الغرفة",
+          "min_brightness": "أقل سطوع (0-255)",
+          "max_brightness": "أعلى سطوع (0-255)",
+          "max_lux": "الضوء (lux) اللي يوصل بيه لأعلى سطوع",
+          "offline_alert": "تنبيه إذا التابلت وقف يبعث",
+          "offline_minutes": "كم دقيقة بدون بيانات قبل التنبيه",
+          "alert_notify": "تنبيه إضافي للموبايل (مثلاً notify.mobile_app_taqi_phone)"
+        }
+      }
+    },
+    "error": {
+      "not_mobile_app": "هذا الجهاز مو من Mobile App.",
+      "charge_range": "حد الإيقاف لازم أعلى من حد البداية.",
+      "brightness_range": "الأعلى لازم أكبر أو يساوي الأقل."
+    },
+    "abort": {
+      "already_configured": "هذا التابلت مضاف من قبل."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "الميزات",
+        "data": {
+          "relay": "سويج ريلي الشاحن",
+          "charging_control": "خلي البطارية بين الحد الأدنى والأعلى",
+          "charge_low": "يبدي يشحن عند",
+          "charge_high": "يوقف الشحن عند",
+          "clock_cards": "بطاقات شاشة الساعة",
+          "weather": "الطقس",
+          "temperature": "سنسر حرارة الغرفة",
+          "humidity": "سنسر رطوبة الغرفة",
+          "lights": "المصابيح اللي تنعد (فارغ = الكل)",
+          "switches": "السويجات اللي تنعد (فارغ = اللي عليها label clock_switch، وإلا الكل عدا الريلي)",
+          "auto_brightness": "سطوع تلقائي حسب ضوء الغرفة",
+          "min_brightness": "أقل سطوع (0-255)",
+          "max_brightness": "أعلى سطوع (0-255)",
+          "max_lux": "الضوء (lux) اللي يوصل بيه لأعلى سطوع",
+          "offline_alert": "تنبيه إذا التابلت وقف يبعث",
+          "offline_minutes": "كم دقيقة بدون بيانات قبل التنبيه",
+          "alert_notify": "تنبيه إضافي للموبايل (مثلاً notify.mobile_app_taqi_phone)"
+        }
+      }
+    },
+    "error": {
+      "charge_range": "حد الإيقاف لازم أعلى من حد البداية.",
+      "brightness_range": "الأعلى لازم أكبر أو يساوي الأقل."
+    }
+  },
+  "entity": {
+    "number": {
+      "brightness": {
+        "name": "السطوع"
+      },
+      "clock_brightness": {
+        "name": "سطوع الساعة"
+      },
+      "screen_off_seconds": {
+        "name": "وقت الخمول"
+      },
+      "zoom": {
+        "name": "الزوم"
+      },
+      "font": {
+        "name": "حجم الخط"
+      },
+      "motion_sensitivity": {
+        "name": "حساسية الحركة"
+      },
+      "reload_hours": {
+        "name": "Reload كامل كل"
+      },
+      "heartbeat_minutes": {
+        "name": "Heartbeat"
+      }
+    },
+    "select": {
+      "clock_theme": {
+        "name": "لون الساعة"
+      },
+      "keepalive_mode": {
+        "name": "إبقاء الواي فاي"
+      }
+    },
+    "switch": {
+      "idle_clock": {
+        "name": "ساعة وقت الخمول"
+      },
+      "keep_screen_on": {
+        "name": "الشاشة دايماً شغالة"
+      },
+      "full_screen_off": {
+        "name": "إطفاء حقيقي بدل التعتيم"
+      },
+      "wave_wake": {
+        "name": "تشغيل بتلويحة اليد"
+      },
+      "motion_enabled": {
+        "name": "كشف الحركة بالكاميرا"
+      },
+      "wake_on_motion": {
+        "name": "تشغيل بالحركة"
+      },
+      "wake_word": {
+        "name": "كلمة التنبيه"
+      },
+      "night_off": {
+        "name": "إطفاء بالليل"
+      },
+      "charging_control": {
+        "name": "شحن 20-80"
+      },
+      "auto_brightness": {
+        "name": "سطوع تلقائي"
+      },
+      "clock_cards": {
+        "name": "بطاقات الساعة"
+      },
+      "offline_alert": {
+        "name": "تنبيه الانطفاء"
+      }
+    },
+    "time": {
+      "night_start": {
+        "name": "بداية الليل"
+      },
+      "night_end": {
+        "name": "نهاية الليل"
+      }
+    },
+    "button": {
+      "screen_on": {
+        "name": "تشغيل الشاشة"
+      },
+      "screen_off": {
+        "name": "إطفاء الشاشة"
+      },
+      "reload": {
+        "name": "إعادة تحميل الداشبورد"
+      },
+      "assist": {
+        "name": "المساعد الصوتي"
+      },
+      "reboot": {
+        "name": "إعادة تشغيل التابلت"
+      },
+      "update_app": {
+        "name": "تحديث التطبيق"
+      }
+    },
+    "text": {
+      "open_page": {
+        "name": "فتح صفحة"
+      }
+    }
+  },
+  "services": {
+    "command": {
+      "name": "إرسال أمر",
+      "description": "يبعث أمر command_* لتابلتات HA Wall.",
+      "fields": {
+        "device_id": {
+          "name": "التابلتات",
+          "description": "أجهزة التابلت"
+        },
+        "command": {
+          "name": "الأمر",
+          "description": "command_screen_on, command_url, command_setting, …"
+        },
+        "data": {
+          "name": "Data",
+          "description": "بيانات اختيارية"
+        }
+      }
+    }
+  }
+}
