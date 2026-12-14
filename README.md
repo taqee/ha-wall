@@ -78,12 +78,19 @@ adb shell pm grant com.taqi.hawall android.permission.CAMERA
 
 > **التحديث من نسخة GeckoView (18 أو أقدم):** نفس مفتاح التوقيع، فـ `adb install -r` ينصب فوكها والإعدادات تبقى. بس الـ WebView ما يشارك بيانات Gecko، فلازم **تسجّل دخول HA مرة وحدة** بعد التحديث. الجهاز بـ HA (webhook والسنسرات) يبقى نفسه.
 
+### التشغيل التلقائي وي الـ boot
+التطبيق يفتح وحده بعد تشغيل التابلت وبعد كل تحديث. بأندرويد 10 وفوك، النظام يمنع أي تطبيق يفتح شاشة من الخلفية، فلازم وحدة من هذني (الأولى أضمن):
+1. **خليه الـ Home app** (الخطوة الجاية). النظام بنفسه يفتحه أول ما يقلع، فما يعتمد على أي إذن.
+2. أو `adb shell appops set com.taqi.hawall SYSTEM_ALERT_WINDOW allow`، حتى الـ BootReceiver يكدر يفتحه.
+
+خدمة السنسرات تبدأ من الـ boot. الكاميرا والمايك يشتغلون أول ما الداشبورد ينفتح، لأن أندرويد يسمح بيهن بس لما التطبيق ظاهر. **بدون شاشة قفل** الـ boot يكمل للداشبورد مباشرة.
+
 ### خلّيه الـ Home launcher (مستحسن)
 على LineageOS تختاره من **Settings ← Apps ← Default apps ← Home app ← HA Wall**، أو بالأمر:
 ```bash
 adb shell cmd package set-home-activity com.taqi.hawall/.KioskActivity
 ```
-هيج يرجع للداشبورد بزر Home وبعد الـ boot بدون أي إذن إضافي. للرجوع اختار **Trebuchet** من نفس المكان.
+هيج يرجع للداشبورد بزر Home وبعد الـ boot بدون أي إذن إضافي. بشاشة الإعدادات أكو زر يبين إذا هو الـ Home app أو لا. للرجوع اختار **Trebuchet** من نفس المكان.
 
 ### WebView
 - LineageOS يجي وي WebView خاص بيه (`com.android.webview`، مبني من Chromium) ويتحدث وي تحديثات الروم الشهرية. فحدّث الروم بانتظام حتى يبقى الـ WebView حديث.

@@ -179,6 +179,13 @@ class SettingsActivity : Activity() {
             setOnClickListener { prefs.clearRegistration(); test() }
         })
         col.addView(Button(this).apply {
+            text = if (isDefaultHome()) "Home app: HA Wall ✓ (opens by itself after boot)" else "Set HA Wall as the Home app (auto-start on boot)"
+            setOnClickListener {
+                runCatching { startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }
+                    .onFailure { status.text = "adb shell cmd package set-home-activity com.taqi.hawall/.KioskActivity" }
+            }
+        })
+        col.addView(Button(this).apply {
             text = "Android settings"
             setOnClickListener { startActivity(Intent(Settings.ACTION_SETTINGS)) }
         })
@@ -287,6 +294,12 @@ class SettingsActivity : Activity() {
             stopService(Intent(this, SensorService::class.java))
             SensorService.start(this, pushNow = true)
         }
+    }
+
+    private fun isDefaultHome(): Boolean {
+        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        return packageManager.resolveActivity(home, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)
+            ?.activityInfo?.packageName == packageName
     }
 
     private fun askIgnoreBatteryOptimisation() {
