@@ -354,6 +354,10 @@ action:
 - نص "فتح صفحة": اكتب `/lovelace/cameras` ويفتحها.
 - خدمة `hawall.command` لأي أمر من أتمتة: `device_id` + `command` + `data`.
 
+**تحديث التطبيق من HA (OTA):** كل تابلت عنده كيان update اسمه "التطبيق"، يطلع بـ Settings ← Updates إذا أكو نسخة أجدد، ودوسة Install تكفي. HA ينزّل الـ APK لـ `/config/www/ha-wall-<build>.apk`، والتابلت يسحبه ويثبته بالروت ويرجع يفتح.
+- **من GitHub:** كل build على main ينزل كـ Release (`build-<N>`). سوّي fine-grained token: GitHub ← Settings ← Developer settings ← Fine-grained tokens ← Generate. Repository access: Only select repositories ← `ha-wall`. Permissions: **Contents: Read-only** بس. حطه بـ Configure مال أي تابلت (واحد يكفي للكل).
+- **بدون token:** حط الـ APK بـ `/config/www/` باسم `ha-wall-<build>.apk` (نفس اسمه من CI)، وHA يعرضه كتحديث.
+
 **الميزات (تتغير من Configure أو من سويجاتها):**
 - **شحن 20-80:** يشغّل الريلي تحت الحد الأدنى ويطفيه فوك الأعلى. إذا التابلت ما بعث 15 دقيقة يشغّل الشحن. يتأكد كل 10 دقايق ومن يرجع الريلي بعد انقطاع الكهرباء.
 - **سطوع تلقائي** (مطفي افتراضياً): نفس منحنى الـ blueprint.

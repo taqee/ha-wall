@@ -15,6 +15,7 @@ from .const import (
     CONF_CHARGE_HIGH,
     CONF_CHARGE_LOW,
     CONF_DEVICE_ID,
+    CONF_GITHUB_TOKEN,
     CONF_HUMIDITY,
     CONF_LIGHTS,
     CONF_MAX_BRIGHTNESS,
@@ -85,6 +86,8 @@ def options_schema(cur: dict[str, Any]) -> vol.Schema:
             vol.Required(FEAT_OFFLINE, default=v(FEAT_OFFLINE)): bool,
             vol.Required(CONF_OFFLINE_MINUTES, default=v(CONF_OFFLINE_MINUTES)): _number(5, 240, unit="min"),
             opt(CONF_ALERT_NOTIFY): sel.TextSelector(),
+            # App updates from GitHub releases (one token is enough for all tablets)
+            opt(CONF_GITHUB_TOKEN): sel.TextSelector(sel.TextSelectorConfig(type=sel.TextSelectorType.PASSWORD)),
         }
     )
 
@@ -94,7 +97,7 @@ def clean(user_input: dict[str, Any]) -> dict[str, Any]:
     for k in (CONF_CHARGE_LOW, CONF_CHARGE_HIGH, CONF_MIN_BRIGHTNESS, CONF_MAX_BRIGHTNESS, CONF_MAX_LUX, CONF_OFFLINE_MINUTES):
         if k in out:
             out[k] = int(out[k])
-    for k in OPTIONAL_ENTITIES + (CONF_ALERT_NOTIFY,):
+    for k in OPTIONAL_ENTITIES + (CONF_ALERT_NOTIFY, CONF_GITHUB_TOKEN):
         if not out.get(k):
             out.pop(k, None)
     return out

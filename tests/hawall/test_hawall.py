@@ -111,3 +111,59 @@ async def test_flow_and_entities(hass, tablet):
     assert r["errors"] == {"charge_high": "charge_range"}
 
     assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def _setup(hass, dev, **opts):
+    r = await hass.config_entries.flow.async_init("hawall", context={"source": "user"})
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], {"device_id": dev.id, "room": "المطبخ"})
+    base = {"charging_control": False, "charge_low": 20, "charge_high": 80, "clock_cards": False,
+            "auto_brightness": False, "min_brightness": 15, "max_brightness": 255, "max_lux": 400,
+            "offline_alert": False, "offline_minutes": 15}
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], {**base, **opts})
+    await hass.async_block_till_done()
+    return r["result"]
+
+
+async def test_update_from_local_apk(hass, tablet, tmp_path):
+    dev, fake = tablet
+    dr.async_get(hass).async_update_device(dev.id, sw_version="1.0.30")
+    (tmp_path / "ha-wall-36.apk").write_bytes(b"x" * 200_000)
+    from custom_components.hawall.releases import ReleaseChecker
+    ReleaseChecker.get(hass).www = tmp_path
+    await _setup(hass, dev)
+    st = hass.states.get("update.wall_tablet_app")
+    assert st.state == "on", st
+    assert st.attributes["installed_version"] == "1.0.30" and st.attributes["latest_version"] == "1.0.36"
+    await hass.services.async_call("update", "install", {"entity_id": "update.wall_tablet_app"}, blocking=True)
+    assert fake.sent[-1] == ("command_update", {"target": [WH], "data": {"url": "/local/ha-wall-36.apk"}})
+    assert hass.states.get("update.wall_tablet_app").attributes["in_progress"] is True
+    # tablet restarts and re-registers with the new version
+    dr.async_get(hass).async_update_device(dev.id, sw_version="1.0.36")
+    await hass.async_block_till_done()
+    st = hass.states.get("update.wall_tablet_app")
+    assert st.state == "off" and st.attributes["in_progress"] is False
+
+
+async def test_update_from_github(hass, tablet, tmp_path, aioclient_mock):
+    dev, fake = tablet
+    dr.async_get(hass).async_update_device(dev.id, sw_version="9")
+    from custom_components.hawall.releases import ReleaseChecker
+    ReleaseChecker.get(hass).www = tmp_path
+    (tmp_path / "ha-wall-5.apk").write_bytes(b"old")
+    aioclient_mock.get("https://api.github.com/repos/taqee/ha-wall/releases/latest", json={
+        "tag_name": "build-40", "html_url": "https://github.com/taqee/ha-wall/releases/tag/build-40",
+        "assets": [{"name": "ha-wall-40.apk", "url": "https://api.github.com/repos/taqee/ha-wall/releases/assets/1"}]})
+    aioclient_mock.get("https://api.github.com/repos/taqee/ha-wall/releases/assets/1", status=302,
+                       headers={"Location": "https://objects.example/apk?sig=1"})
+    aioclient_mock.get("https://objects.example/apk?sig=1", content=b"A" * 300_000)
+    await _setup(hass, dev, github_token="tok")
+    st = hass.states.get("update.wall_tablet_app")
+    assert st.attributes["installed_version"] == "1.0.9" and st.attributes["latest_version"] == "1.0.40"
+    await hass.services.async_call("update", "install", {"entity_id": "update.wall_tablet_app"}, blocking=True)
+    assert fake.sent[-1][1]["data"] == {"url": "/local/ha-wall-40.apk"}
+    assert (tmp_path / "ha-wall-40.apk").stat().st_size == 300_000
+    assert not (tmp_path / "ha-wall-5.apk").exists()
+    # token sent to GitHub API but not to the storage URL
+    calls = aioclient_mock.mock_calls
+    assert calls[0][3]["Authorization"] == "Bearer tok"
+    assert "Authorization" not in (calls[-1][3] or {})

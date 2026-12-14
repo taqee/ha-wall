@@ -15,6 +15,7 @@ from homeassistant.helpers.typing import ConfigType
 
 from .const import CONF_DEVICE_ID, DOMAIN, SERVICE_COMMAND
 from .logic import TabletLogic
+from .releases import ReleaseChecker
 from .tablet import Tablet
 
 PLATFORMS = [
@@ -24,6 +25,7 @@ PLATFORMS = [
     Platform.SWITCH,
     Platform.TEXT,
     Platform.TIME,
+    Platform.UPDATE,
 ]
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -68,6 +70,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: HaWallConfigEntry) -> bool:
+    ReleaseChecker.get(hass).invalidate()  # options (e.g. the GitHub token) may have changed
     tablet = Tablet(hass, entry)
     logic = TabletLogic(hass, tablet, dict(entry.options))
     entry.runtime_data = HaWallData(tablet, logic)

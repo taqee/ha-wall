@@ -20,6 +20,9 @@ CONF_LIGHTS = "lights"
 CONF_SWITCHES = "switches"
 CONF_OFFLINE_MINUTES = "offline_minutes"
 CONF_ALERT_NOTIFY = "alert_notify"
+CONF_GITHUB_TOKEN = "github_token"
+
+GITHUB_REPO = "taqee/ha-wall"
 
 # Feature flags (options, also exposed as switches)
 FEAT_CHARGING = "charging_control"

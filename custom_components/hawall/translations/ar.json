@@ -28,7 +28,8 @@
           "max_lux": "الضوء (lux) اللي يوصل بيه لأعلى سطوع",
           "offline_alert": "تنبيه إذا التابلت وقف يبعث",
           "offline_minutes": "كم دقيقة بدون بيانات قبل التنبيه",
-          "alert_notify": "تنبيه إضافي للموبايل (مثلاً notify.mobile_app_taqi_phone)"
+          "alert_notify": "تنبيه إضافي للموبايل (مثلاً notify.mobile_app_taqi_phone)",
+          "github_token": "GitHub token لتحديث التطبيق (قراءة بس، يكفي على تابلت واحد)"
         }
       }
     },
@@ -62,7 +63,8 @@
           "max_lux": "الضوء (lux) اللي يوصل بيه لأعلى سطوع",
           "offline_alert": "تنبيه إذا التابلت وقف يبعث",
           "offline_minutes": "كم دقيقة بدون بيانات قبل التنبيه",
-          "alert_notify": "تنبيه إضافي للموبايل (مثلاً notify.mobile_app_taqi_phone)"
+          "alert_notify": "تنبيه إضافي للموبايل (مثلاً notify.mobile_app_taqi_phone)",
+          "github_token": "GitHub token لتحديث التطبيق (قراءة بس، يكفي على تابلت واحد)"
         }
       }
     },
@@ -186,6 +188,11 @@
     "text": {
       "open_page": {
         "name": "فتح صفحة"
+      }
+    },
+    "update": {
+      "app_update": {
+        "name": "التطبيق"
       }
     }
   },

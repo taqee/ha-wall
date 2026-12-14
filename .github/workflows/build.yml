@@ -63,3 +63,15 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: out/*.apk
+
+      # Every main build becomes a release, so the HA Wall integration can offer it as an update.
+      # Tag build-<run number> = the app's versionCode (versionName 1.0.<run number>).
+      - name: Release (main builds, for OTA from Home Assistant)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Build ${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          make_latest: true
+          files: out/*.apk
