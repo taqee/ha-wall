@@ -1,5 +1,7 @@
 # HA Wall — لانشر Home Assistant للتابلت الحائطي (Fire)
 
+> 📘 الملخص الكامل للمشروع (الشبكة، الأتمتة، الدروس، خطوات التجهيز): [docs/PROJECT.md](docs/PROJECT.md) — وأتمتة الشحن بـ [ha/automations](ha/automations)
+
 تطبيق أندرويد خفيف يفتح داشبورد Home Assistant بمحرك **GeckoView** (فايرفوكس) المدمج بداخله، فما يعتمد على WebView مالت Fire OS القديم. ويسجّل التابلت بـ HA كجهاز **Mobile App** ويبعث سنسرات البطارية.
 
 ## شنو يسوي
