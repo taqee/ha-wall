@@ -2,28 +2,26 @@ plugins {
     id("com.android.application")
 }
 
-val geckoviewVersion: String = providers.gradleProperty("geckoviewVersion").get()
-// "+" (latest) is treated as a modern version.
-val geckoMajor = geckoviewVersion.substringBefore('.').toIntOrNull() ?: 999
-
 android {
     namespace = "com.taqi.hawall"
     compileSdk = 37
 
     defaultConfig {
         applicationId = "com.taqi.hawall"
-        // GeckoView 144+ requires Android 8 (API 26); 143 and older run on API 21.
-        minSdk = if (geckoMajor >= 144) 26 else 21
-        // Kept at 33 on purpose: avoids Android 14 foreground-service-type rules; app is sideloaded.
+        // Android 8+: WebViewClient.onRenderProcessGone (renderer-crash recovery) needs API 26.
+        minSdk = 26
+        // Kept at 33 on purpose (sideloaded, never on a store). Targeting 35/36 would bring:
+        //  - Android 15: 6-hour daily cap on dataSync foreground services (SensorService runs 24/7)
+        //    and no dataSync/camera foreground service start from BOOT_COMPLETED;
+        //  - Android 15: forced edge-to-edge; Android 16: orientation/resize locks ignored on tablets.
+        // None of that helps a wall kiosk. Android 16 still installs targetSdk >= 24 without fuss.
         targetSdk = 33
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
         versionName = "1.0.${System.getenv("GITHUB_RUN_NUMBER") ?: "0"}"
 
     }
 
-    // Single ABI APK. Fire HD 10 (2021) reports arm64-v8a,armeabi-v7a,armeabi → 64-bit build.
-    // For older 32-bit-only Fire tablets, change to "armeabi-v7a".
-    defaultConfig.ndk { abiFilters += listOf("arm64-v8a") }
+    // No native code any more (the browser engine is the system WebView), so one APK fits every ABI.
 
     signingConfigs {
         create("release") {
@@ -46,14 +44,6 @@ android {
         }
     }
 
-    // Store Gecko's .so files compressed inside the APK (extracted at install).
-    // Uncompressed (the modern default) makes the APK ~3x bigger to download.
-    packaging {
-        jniLibs {
-            useLegacyPackaging = true
-        }
-    }
-
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -67,6 +57,5 @@ kotlin {
 }
 
 dependencies {
-    implementation("org.mozilla.geckoview:geckoview:$geckoviewVersion")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")   // websocket for HA commands
 }

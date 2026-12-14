@@ -1,13 +1,15 @@
-# HA Wall — لانشر Home Assistant للتابلت الحائطي (Fire)
+# HA Wall — لانشر Home Assistant للتابلت الحائطي (LineageOS)
 
 > 📘 الملخص الكامل للمشروع (الشبكة، الأتمتة، الدروس، خطوات التجهيز): [docs/PROJECT.md](docs/PROJECT.md) — وأتمتة الشحن بـ [ha/automations](ha/automations)
 
-تطبيق أندرويد خفيف يفتح داشبورد Home Assistant بمحرك **GeckoView** (فايرفوكس) المدمج بداخله، فما يعتمد على WebView مالت Fire OS القديم. ويسجّل التابلت بـ HA كجهاز **Mobile App** ويبعث سنسرات البطارية.
+تطبيق أندرويد خفيف يفتح داشبورد Home Assistant بـ **System WebView** مال النظام (LineageOS يجي وي WebView مبني على Chromium ويتحدث وي كل تحديث للروم). **ما يحتاج خدمات غوغل** (GMS / Play Services) نهائياً. ويسجّل التابلت بـ HA كجهاز **Mobile App** ويبعث سنسرات البطارية.
+
+> النسخ القديمة كانت تضمّن محرك GeckoView لأن WebView مال Fire OS كان قديم وما يتبدل. هسه التابلتات على LineageOS 24 (أندرويد 16)، فرجعنا لـ WebView النظام: الحجم نزل من ~91MB لأقل من 5MB.
 
 ## شنو يسوي
 - Kiosk بشاشة كاملة، وزر Back ما يطلعك من التطبيق.
 - إذا فشل التحميل يعيد المحاولة تلقائياً (5 ثواني تتضاعف لحد دقيقة)، وأول ما يرجع النت يعيد التحميل فوراً.
-- إذا مات content process مال Gecko (مثلاً من نقص الرام) يبني الجلسة من جديد.
+- إذا مات الـ renderer process مال WebView (crash أو نقص رام)، يبني الـ WebView من جديد ويرجع يحمّل الداشبورد (`onRenderProcessGone`).
 - Reload كامل كل N ساعة (الافتراضي 12) حتى ينظف الذاكرة.
 - يشتغل وي تشغيل التابلت، ومسجّل كـ Home launcher.
 - Foreground service يمسك Wi-Fi lock حتى ما ينطفي الواي فاي، ويبعث السنسرات:
@@ -27,7 +29,7 @@
 | WiFi Signal Strength | dBm (مفيد تشخّص منه الفصل) |
 | Motion | binary_sensor motion، من كاميرا التابلت الأمامية (attribute `camera` يبين حالة الكاميرا) |
 | Screen On | binary_sensor، هل الشاشة شغالة |
-| Command Channel | connected / disconnected، حالة استقبال الأوامر من HA |
+| Command Channel | connected / disconnected، حالة استقبال الأوامر من HA. attribute `webview` يبين نسخة WebView المستخدمة |
 
 ---
 
@@ -38,27 +40,24 @@
 
 > أو افتحه بـ Android Studio وسوّي Build ← Generate APK.
 
-### نسخة GeckoView
-موجودة بـ `gradle.properties`:
-- `+` (الافتراضي): آخر نسخة release. تحتاج أندرويد 8 أو أعلى، يعني Fire OS 7 أو 8 مثل Fire HD 10 (2021).
-- `143.+`: للأجهزة القديمة على Fire OS 5 أو 6، لأن فايرفوكس من 144 وطالع يحتاج أندرويد 8 كحد أدنى. الـ minSdk يتعدل تلقائياً.
+### المتطلبات
+- أندرويد 8 أو أعلى (`minSdk 26`). مصمم لـ LineageOS 24 (أندرويد 16) على Fire HD 10 (2021).
+- `targetSdk 33` مقصود: الاستهداف 35/36 يجيب قيود ما تفيد الـ kiosk (حد 6 ساعات يومياً لـ foreground service نوع dataSync بأندرويد 15، ومنع تشغيله من الـ boot، وغيرها). أندرويد 16 ينصّبه عادي.
+- APK واحد يشتغل على كل المعماريات، لأن ماكو كود native.
 
 ---
 
 ## 2) التثبيت على التابلت
-فعّل **Developer options ← ADB** على التابلت، وبعدين:
+فعّل **Settings ← About tablet ← Build number** (7 ضغطات) ← **Developer options ← USB debugging**، وبعدين:
 
 ```bash
 adb install -r ha-wall.apk
 
-# يخلي التطبيق يقدر يفتح نفسه بعد الـ boot (ضروري على Fire OS 8 / أندرويد 10+)
+# يخلي التطبيق يقدر يفتح نفسه بعد الـ boot (أندرويد 10+)
 adb shell appops set com.taqi.hawall SYSTEM_ALERT_WINDOW allow
 
 # يطلّعه من Doze حتى ما ينقتل ولا يوقف الواي فاي
 adb shell dumpsys deviceidle whitelist +com.taqi.hawall
-
-# الواي فاي ما ينام أبداً (على الأنظمة القديمة)
-adb shell settings put global wifi_sleep_policy 2
 
 # إطفاء الشاشة الحقيقي (Device Admin). أو فعّله من زر بشاشة الإعدادات
 adb shell dpm set-active-admin com.taqi.hawall/.AdminReceiver
@@ -66,19 +65,27 @@ adb shell dpm set-active-admin com.taqi.hawall/.AdminReceiver
 # صلاحية الكاميرا لكشف الحركة. أو وافق عليها لما تطلع بأول تشغيل
 adb shell pm grant com.taqi.hawall android.permission.CAMERA
 ```
-> ⚠️ ما تكدر تمسح التطبيق وهو Device Admin. لازم تطفيه أول من **Settings ← Security ← Device admin apps**، أو بالأمر:
+> ⚠️ ما تكدر تمسح التطبيق وهو Device Admin. لازم تطفيه أول من **Settings ← Security & privacy ← More security settings ← Device admin apps**، أو بالأمر:
 > `adb shell dpm remove-active-admin com.taqi.hawall/.AdminReceiver`
 
-**مهم:** لا تخلي PIN أو باسورد على شاشة القفل. التطبيق يطلع فوك شاشة القفل ويتجاوزها، بس الـ PIN يمنع هذا.
+**مهم:** لا تخلي PIN أو باسورد على شاشة القفل (**Screen lock: None**). التطبيق يطلع فوك شاشة القفل ويتجاوزها، بس الـ PIN يمنع هذا.
 
-### خلّيه الـ Home launcher (اختياري)
-Fire OS ما يخليك تختار launcher ثاني من الإعدادات. التطبيق أصلاً يفتح وي الـ boot، فهذي الخطوة مو ضرورية. إذا تريده بدال لانشر أمازون بالكامل:
+> **التحديث من نسخة GeckoView (18 أو أقدم):** نفس مفتاح التوقيع، فـ `adb install -r` ينصب فوكها والإعدادات تبقى. بس الـ WebView ما يشارك بيانات Gecko، فلازم **تسجّل دخول HA مرة وحدة** بعد التحديث. الجهاز بـ HA (webhook والسنسرات) يبقى نفسه.
+
+### خلّيه الـ Home launcher (مستحسن)
+على LineageOS تختاره من **Settings ← Apps ← Default apps ← Home app ← HA Wall**، أو بالأمر:
 ```bash
-adb shell pm disable-user --user 0 com.amazon.firelauncher
-# للرجوع:
-adb shell pm enable com.amazon.firelauncher
+adb shell cmd package set-home-activity com.taqi.hawall/.KioskActivity
 ```
-⚠️ خلي ADB مفعّل قبل ما تسويها. إذا صار شي بالتطبيق، هو طريقك الوحيد للرجوع.
+هيج يرجع للداشبورد بزر Home وبعد الـ boot بدون أي إذن إضافي. للرجوع اختار **Trebuchet** من نفس المكان.
+
+### WebView
+- LineageOS يجي وي WebView خاص بيه (`com.android.webview`، مبني من Chromium) ويتحدث وي تحديثات الروم الشهرية. فحدّث الروم بانتظام حتى يبقى الـ WebView حديث.
+- تشوف النسخة من **Developer options ← WebView implementation**، أو من attribute `webview` بسنسر Command Channel بـ HA.
+- ماكو أي اعتماد على Google Play Services. الروت **مو مطلوب** لأي ميزة بالتطبيق.
+
+### Wi-Fi keep-alive
+مشكلة نوم الواي فاي كانت من Fire OS (MediaTek). على LineageOS ممكن ما تحتاجها: جرّب **Off** بالإعدادات وافحص الـ ping من الراوتر، وإذا رجع التأخير رجّعها **While screen is on**.
 
 ---
 
@@ -136,7 +143,7 @@ data:
   data:
     url: /lovelace/cameras
 
-# الزوم بالنسبة المئوية (100 = عادي). التطبيق يعيد تشغيل نفسه خلال ثانيتين
+# الزوم بالنسبة المئوية (100 = عادي). يتطبق فوراً بدون restart
 service: notify.mobile_app_wall_tablet
 data:
   message: command_zoom
@@ -207,7 +214,8 @@ action:
 ---
 
 ## ملاحظات
-- النوافذ مثل `alert()` و`confirm()` ما تطلع حالياً، لأن ماكو PromptDelegate. لوحات HA العادية ما تحتاجها.
-- الحجم تقريباً 60–80MB، لأن محرك Gecko مضمّن للمعماريتين.
+- النوافذ مثل `alert()` و`confirm()` و`prompt()` تطلع عادي (WebChromeClient).
+- **الزوم** يعيد كتابة `<meta name=viewport>` مال الصفحة حتى ينرسم الداشبورد على عرض أضيق ويتكبّر، مثل زوم المتصفح، بدون scroll أفقي. **حجم الخط** هو `textZoom` مال WebView. الاثنين يتطبقون فوراً.
+- الحجم أقل من 5MB، لأن ماكو محرك متصفح مضمّن.
 - التطبيق ماخذ wake lock جزئي حتى يضمن الـ heartbeat والشاشة مطفية. هذا يصرف شوية بطارية زيادة بفترات عدم الشحن.
 - الكاميرا المشتغلة بشكل مستمر تصرف طاقة وتسخّن الجهاز شوية. لهذا خلي الشحن على أتمتة 20–80٪ اللي فوك.

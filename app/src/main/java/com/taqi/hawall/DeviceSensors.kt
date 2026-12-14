@@ -135,11 +135,19 @@ object DeviceSensors {
             uniqueId = "command_channel", name = "Command Channel", type = "sensor",
             state = AppState.commandChannel, icon = "mdi:connection",
             entityCategory = "diagnostic",
+            // Which WebView renders the dashboard (LineageOS updates it with each OTA).
+            attributes = JSONObject().put("webview", webViewVersion()),
         )
         return list
     }
 
     @Suppress("DEPRECATION")
+    private fun webViewVersion(): String = try {
+        android.webkit.WebView.getCurrentWebViewPackage()?.let { "${it.packageName} ${it.versionName}" } ?: "none"
+    } catch (_: Throwable) {
+        "unknown"
+    }
+
     private fun wifiRssi(context: Context): Int? = try {
         val wm = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
         val rssi = wm.connectionInfo?.rssi

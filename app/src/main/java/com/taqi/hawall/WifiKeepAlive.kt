@@ -12,8 +12,8 @@ import java.net.URL
 
 /**
  * Keeps the Wi-Fi radio out of power-save by sending a tiny UDP datagram to the gateway
- * every [intervalMs]. Fire OS (MediaTek) ignores WifiLock HIGH_PERF, so without traffic the
- * radio dozes between beacons and replies take 100–900 ms. A few bytes every 150 ms
+ * every [intervalMs]. Some ROMs/drivers (Fire OS on MediaTek did) ignore WifiLock HIGH_PERF, so
+ * without traffic the radio dozes between beacons and replies take 100–900 ms. A few bytes every 150 ms
  * (~0.5 KB/s) keeps it in active mode. Port 9 = discard; the router just ignores it.
  */
 class WifiKeepAlive(private val context: Context) {

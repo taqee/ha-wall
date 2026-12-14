@@ -74,7 +74,7 @@ class SettingsActivity : Activity() {
         label("Device name in Home Assistant")
         name = field("Wall Tablet", prefs.deviceName)
 
-        label("Zoom % (100 = normal, 130 = bigger cards, less empty space)")
+        label("Zoom % (100 = normal, 130 = bigger cards, less empty space — no restart)")
         zoom = field("100", prefs.zoomPercent.toString(), InputType.TYPE_CLASS_NUMBER)
 
         label("Font size % (100 = normal, text only — no restart)")
@@ -181,13 +181,8 @@ class SettingsActivity : Activity() {
         prefs.keepScreenOn = keepOn.isChecked
         prefs.keepAliveMode = keepAliveSel.selectedItemPosition
         prefs.fontPercent = font.text.toString().toIntOrNull() ?: 100
-        runCatching { applyFontSize(this) }
-        val oldZoom = prefs.zoomPercent
         prefs.zoomPercent = zoom.text.toString().toIntOrNull() ?: 100
-        if (open && prefs.zoomPercent != oldZoom) {
-            restartApp(this)   // new zoom needs a fresh Gecko runtime
-            return
-        }
+        runCatching { applyZoomAndFont(this) }   // live, no restart
         prefs.motionEnabled = motionOn.isChecked
         prefs.wakeOnMotion = wakeOn.isChecked
         prefs.fullScreenOff = fullOff.isChecked
@@ -257,7 +252,7 @@ class SettingsActivity : Activity() {
             startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
                 .setData(Uri.parse("package:$packageName")))
         } catch (_: Exception) {
-            status.text = "Fire OS blocked the dialog — use the adb command from the README"
+            status.text = "The system blocked the dialog — use the adb command from the README"
         }
     }
 }

@@ -22,16 +22,21 @@ import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.widget.FrameLayout
+import android.webkit.CookieManager
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.widget.TextView
-import org.mozilla.geckoview.GeckoResult
-import org.mozilla.geckoview.GeckoSession
-import org.mozilla.geckoview.GeckoSessionSettings
-import org.mozilla.geckoview.GeckoView
-import org.mozilla.geckoview.WebRequestError
 
 /**
- * Full-screen Home Assistant dashboard on GeckoView (independent of the system WebView).
- * Retries with backoff on load errors, rebuilds the session if Gecko's content process dies,
+ * Full-screen Home Assistant dashboard on the system WebView (LineageOS ships its own
+ * Chromium WebView, no Google services needed).
+ * Retries with backoff on load errors, rebuilds the WebView if its renderer process dies,
  * reloads when the network comes back, and does an optional periodic full reload.
  *
  * Hidden settings: tap the bottom-right corner 5 times within 3 seconds.
@@ -40,12 +45,11 @@ class KioskActivity : Activity() {
 
     private val main = Handler(Looper.getMainLooper())
     private lateinit var prefs: Prefs
-    private lateinit var geckoView: GeckoView
+    private lateinit var root: FrameLayout
     private lateinit var status: TextView
     private lateinit var dimOverlay: View
-    private var session: GeckoSession? = null
+    private var webView: WebView? = null
 
-    private var canGoBack = false
     private var inError = false
     private var retryDelayMs = INITIAL_RETRY_MS
     private var netCallback: ConnectivityManager.NetworkCallback? = null
@@ -54,7 +58,7 @@ class KioskActivity : Activity() {
     private val periodicReload = object : Runnable {
         override fun run() {
             Log.i(TAG, "Periodic reload")
-            session?.reload()
+            webView?.reload()
             schedulePeriodicReload()
         }
     }
@@ -74,7 +78,7 @@ class KioskActivity : Activity() {
         buildLayout()
         applyWindowFlags()
         askCameraPermissionIfNeeded()
-        createSession()
+        createWebView()
         load(prefs.startUrl)
         watchNetwork()
         schedulePeriodicReload()
@@ -85,11 +89,14 @@ class KioskActivity : Activity() {
         super.onResume()
         if (!::prefs.isInitialized || !prefs.isConfigured) return
         applyWindowFlags()
-        session?.setActive(true)
+        webView?.onResume()
+        webView?.resumeTimers()
     }
 
     override fun onPause() {
-        // Keep the session active: HA keeps its websocket and stays live behind a screen-off.
+        // Don't pause the WebView: HA keeps its websocket and stays live behind a screen-off.
+        // Just make sure cookies (HA login) hit the disk.
+        CookieManager.getInstance().flush()
         super.onPause()
     }
 
@@ -99,9 +106,7 @@ class KioskActivity : Activity() {
         netCallback?.let { cb ->
             runCatching { (getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager).unregisterNetworkCallback(cb) }
         }
-        if (::geckoView.isInitialized) geckoView.releaseSession()
-        session?.close()
-        session = null
+        destroyWebView()
         super.onDestroy()
     }
 
@@ -139,7 +144,14 @@ class KioskActivity : Activity() {
         window.attributes = lp
     }
 
-    fun reloadPage() { session?.reload() }
+    fun reloadPage() { webView?.reload() }
+
+    /** Applies zoom + font size live (called after a setting change or a notify command). */
+    fun applyZoomAndFont() {
+        val wv = webView ?: return
+        wv.settings.textZoom = prefs.fontPercent
+        wv.evaluateJavascript(viewportJs(), null)
+    }
 
     fun navigate(pathOrUrl: String) {
         val url = when {
@@ -181,16 +193,14 @@ class KioskActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         // Never leave the kiosk with Back; just navigate back inside HA.
-        if (canGoBack) session?.goBack()
+        webView?.let { if (it.canGoBack()) it.goBack() }
     }
 
     // ---------------------------------------------------------------- layout
 
     private fun buildLayout() {
-        val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
-
-        geckoView = GeckoView(this)
-        root.addView(geckoView, FrameLayout.LayoutParams(MATCH, MATCH))
+        root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
+        // The WebView is added at index 0 by createWebView(), under the overlays below.
 
         status = TextView(this).apply {
             setTextColor(Color.WHITE)
@@ -260,72 +270,125 @@ class KioskActivity : Activity() {
         }
     }
 
-    // ---------------------------------------------------------------- gecko
+    // ---------------------------------------------------------------- webview
 
-    private fun createSession() {
-        val settings = GeckoSessionSettings.Builder()
-            .usePrivateMode(false)          // keep HA login / tokens across restarts
-            .useTrackingProtection(false)
-            .userAgentMode(GeckoSessionSettings.USER_AGENT_MODE_MOBILE)
-            .viewportMode(GeckoSessionSettings.VIEWPORT_MODE_MOBILE)
-            .build()
+    @android.annotation.SuppressLint("SetJavaScriptEnabled")
+    private fun createWebView() {
+        val wv = WebView(this)
+        wv.setBackgroundColor(Color.BLACK)
+        wv.isFocusable = true
+        wv.isFocusableInTouchMode = true
 
-        val s = GeckoSession(settings)
-
-        s.navigationDelegate = object : GeckoSession.NavigationDelegate {
-            override fun onCanGoBack(session: GeckoSession, canGoBack: Boolean) {
-                this@KioskActivity.canGoBack = canGoBack
-            }
-
-            override fun onLoadError(
-                session: GeckoSession, uri: String?, error: WebRequestError
-            ): GeckoResult<String>? {
-                Log.w(TAG, "Load error ${error.code} for $uri")
-                showError()
-                return null
-            }
+        wv.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true            // HA keeps its auth tokens in localStorage
+            @Suppress("DEPRECATION")
+            databaseEnabled = true
+            mediaPlaybackRequiresUserGesture = false   // camera streams autoplay
+            mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            cacheMode = WebSettings.LOAD_DEFAULT
+            useWideViewPort = true              // honour the page's <meta viewport> (needed for zoom)
+            loadWithOverviewMode = false
+            setSupportZoom(false)
+            builtInZoomControls = false
+            displayZoomControls = false
+            textZoom = prefs.fontPercent
+            setSupportMultipleWindows(false)
+            allowFileAccess = false
+            allowContentAccess = false
+        }
+        CookieManager.getInstance().apply {
+            setAcceptCookie(true)
+            setAcceptThirdPartyCookies(wv, true)
         }
 
-        s.progressDelegate = object : GeckoSession.ProgressDelegate {
-            override fun onPageStop(session: GeckoSession, success: Boolean) {
-                if (success && !inError) {
+        wv.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = false
+
+            override fun onPageFinished(view: WebView, url: String?) {
+                view.evaluateJavascript(viewportJs(), null)
+                if (!inError) {
                     status.visibility = View.GONE
                     retryDelayMs = INITIAL_RETRY_MS
                 }
             }
-        }
 
-        s.contentDelegate = object : GeckoSession.ContentDelegate {
-            override fun onCrash(session: GeckoSession) {
-                Log.e(TAG, "Content process crashed, rebuilding session")
-                rebuildSession()
+            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                if (!request.isForMainFrame) return
+                Log.w(TAG, "Load error ${error.errorCode} (${error.description}) for ${request.url}")
+                showError()
             }
 
-            override fun onKill(session: GeckoSession) {
-                Log.e(TAG, "Content process killed (memory?), rebuilding session")
-                rebuildSession()
+            override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
+                // 502/503 while HA restarts behind a proxy: treat like a connection error.
+                if (request.isForMainFrame && response.statusCode >= 500) {
+                    Log.w(TAG, "HTTP ${response.statusCode} for ${request.url}")
+                    showError()
+                }
+            }
+
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                Log.e(TAG, "WebView renderer gone (crash=${detail.didCrash()}), rebuilding")
+                rebuildWebView()
+                return true   // we handled it; don't kill the app
             }
         }
 
-        s.open((application as App).runtime)
-        geckoView.setSession(s)
-        session = s
+        // A WebChromeClient makes alert()/confirm()/prompt() show as normal dialogs.
+        wv.webChromeClient = object : WebChromeClient() {}
+
+        // Rotation / resize: recompute the zoomed viewport width.
+        wv.addOnLayoutChangeListener { v, l, _, r, _, oldL, _, oldR, _ ->
+            if (r - l != oldR - oldL && prefs.zoomPercent != 100) (v as WebView).evaluateJavascript(viewportJs(), null)
+        }
+
+        root.addView(wv, 0, FrameLayout.LayoutParams(MATCH, MATCH))
+        webView = wv
     }
 
-    private fun rebuildSession() {
+    private fun destroyWebView() {
+        val wv = webView ?: return
+        webView = null
+        runCatching {
+            root.removeView(wv)
+            wv.stopLoading()
+            wv.webChromeClient = null
+            wv.destroy()
+        }
+    }
+
+    private fun rebuildWebView() {
         main.post {
-            geckoView.releaseSession()
-            session?.close()
-            session = null
-            createSession()
+            destroyWebView()
+            createWebView()
             load(prefs.startUrl)
         }
+    }
+
+    /**
+     * Zoom like a browser's "page zoom": lays the page out on a narrower viewport and scales it up,
+     * so cards get bigger without horizontal scrolling. Rewrites HA's <meta name=viewport>.
+     */
+    private fun viewportJs(): String {
+        val pct = prefs.zoomPercent
+        val content = if (pct == 100) {
+            "width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover"
+        } else {
+            val z = pct / 100.0
+            // Explicit CSS width = view width / zoom, so the scaled page exactly fills the screen.
+            val px = webView?.width ?: 0
+            val width = if (px > 0) "width=${(px / resources.displayMetrics.density / z).toInt()}, " else ""
+            "${width}initial-scale=$z, minimum-scale=$z, maximum-scale=$z, user-scalable=no, viewport-fit=cover"
+        }
+        return """(function(){var m=document.querySelector('meta[name=viewport]');""" +
+            """if(!m){m=document.createElement('meta');m.name='viewport';(document.head||document.documentElement).appendChild(m);}""" +
+            """if(m.getAttribute('content')!=='$content')m.setAttribute('content','$content');})();"""
     }
 
     private fun load(url: String) {
         inError = false
         main.removeCallbacks(retry)
-        session?.loadUri(url)
+        webView?.loadUrl(url)
     }
 
     private fun showError() {

@@ -81,10 +81,10 @@ class Prefs(context: Context) {
         get() = sp.getInt("brightness", -1)
         set(v) = sp.edit().putInt("brightness", v.coerceIn(-1, 255)).apply()
 
-    /** Page zoom in percent (50..300). Applied by scaling Gecko's display density. */
+    /** Page zoom in percent (50..300). Applied live by rewriting the page viewport scale. */
     var zoomPercent: Int
         get() = sp.getInt("zoom", 100)
-        set(v) { sp.edit().putInt("zoom", v.coerceIn(50, 300)).commit() }
+        set(v) { sp.edit().putInt("zoom", v.coerceIn(50, 300)).apply() }
 
     /** Text size in percent (50..300), independent of zoom. */
     var fontPercent: Int
@@ -125,7 +125,7 @@ class Prefs(context: Context) {
     }
 
     companion object {
-        val model: String get() = Build.MODEL ?: "Fire"
-        val manufacturer: String get() = Build.MANUFACTURER ?: "Amazon"
+        val model: String get() = Build.MODEL ?: "Tablet"
+        val manufacturer: String get() = Build.MANUFACTURER ?: "Android"
     }
 }

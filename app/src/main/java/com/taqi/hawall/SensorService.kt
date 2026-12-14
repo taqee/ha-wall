@@ -175,16 +175,14 @@ class SensorService : Service() {
             "command_zoom" -> {
                 // data.level = percent, e.g. 130
                 val level = data?.let { it.optInt("level", it.optInt("command", 100)) } ?: 100
-                if (level != prefs.zoomPercent) {
-                    prefs.zoomPercent = level
-                    restartApp(this)
-                }
+                prefs.zoomPercent = level
+                runCatching { applyZoomAndFont(this) }
             }
             "command_font" -> {
                 // data.level = percent, e.g. 120
                 val level = data?.let { it.optInt("level", it.optInt("command", 100)) } ?: 100
                 prefs.fontPercent = level
-                runCatching { applyFontSize(this) }
+                runCatching { applyZoomAndFont(this) }
             }
             "command_url" -> {
                 val url = data?.optString("url").orEmpty()
