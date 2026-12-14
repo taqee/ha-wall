@@ -15,6 +15,11 @@ from .const import (
     CONF_CHARGE_HIGH,
     CONF_CHARGE_LOW,
     CONF_DEVICE_ID,
+    CONF_DOORBELL_CAMERA,
+    CONF_DOORBELL_PATH,
+    CONF_DOORBELL_SECONDS,
+    CONF_DOORBELL_SENSOR,
+    CONF_GITHUB_TOKEN,
     CONF_HUMIDITY,
     CONF_LIGHTS,
     CONF_MAX_BRIGHTNESS,
@@ -31,11 +36,12 @@ from .const import (
     FEAT_BRIGHTNESS,
     FEAT_CHARGING,
     FEAT_CLOCK_CARDS,
+    FEAT_DOORBELL,
     FEAT_OFFLINE,
     MOBILE_APP,
 )
 
-OPTIONAL_ENTITIES = (CONF_RELAY, CONF_TEMPERATURE, CONF_HUMIDITY, CONF_WEATHER, CONF_LIGHTS, CONF_SWITCHES)
+OPTIONAL_ENTITIES = (CONF_DOORBELL_SENSOR, CONF_DOORBELL_CAMERA, CONF_DOORBELL_PATH, CONF_RELAY, CONF_TEMPERATURE, CONF_HUMIDITY, CONF_WEATHER, CONF_LIGHTS, CONF_SWITCHES)
 
 
 def _number(lo: float, hi: float, step: float = 1, unit: str | None = None) -> sel.NumberSelector:
@@ -85,16 +91,24 @@ def options_schema(cur: dict[str, Any]) -> vol.Schema:
             vol.Required(FEAT_OFFLINE, default=v(FEAT_OFFLINE)): bool,
             vol.Required(CONF_OFFLINE_MINUTES, default=v(CONF_OFFLINE_MINUTES)): _number(5, 240, unit="min"),
             opt(CONF_ALERT_NOTIFY): sel.TextSelector(),
+            # Doorbell: show the camera on this tablet when someone rings
+            vol.Required(FEAT_DOORBELL, default=v(FEAT_DOORBELL)): bool,
+            opt(CONF_DOORBELL_SENSOR): _entity("binary_sensor"),
+            opt(CONF_DOORBELL_CAMERA): _entity("camera"),
+            opt(CONF_DOORBELL_PATH): sel.TextSelector(),
+            vol.Required(CONF_DOORBELL_SECONDS, default=v(CONF_DOORBELL_SECONDS)): _number(15, 600, unit="s"),
+            # App updates from GitHub releases (one token is enough for all tablets)
+            opt(CONF_GITHUB_TOKEN): sel.TextSelector(sel.TextSelectorConfig(type=sel.TextSelectorType.PASSWORD)),
         }
     )
 
 
 def clean(user_input: dict[str, Any]) -> dict[str, Any]:
     out = dict(user_input)
-    for k in (CONF_CHARGE_LOW, CONF_CHARGE_HIGH, CONF_MIN_BRIGHTNESS, CONF_MAX_BRIGHTNESS, CONF_MAX_LUX, CONF_OFFLINE_MINUTES):
+    for k in (CONF_CHARGE_LOW, CONF_CHARGE_HIGH, CONF_MIN_BRIGHTNESS, CONF_MAX_BRIGHTNESS, CONF_MAX_LUX, CONF_OFFLINE_MINUTES, CONF_DOORBELL_SECONDS):
         if k in out:
             out[k] = int(out[k])
-    for k in OPTIONAL_ENTITIES + (CONF_ALERT_NOTIFY,):
+    for k in OPTIONAL_ENTITIES + (CONF_ALERT_NOTIFY, CONF_GITHUB_TOKEN):
         if not out.get(k):
             out.pop(k, None)
     return out

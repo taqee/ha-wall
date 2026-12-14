@@ -25,7 +25,7 @@ async def tablet(hass: HomeAssistant):
         reg.async_get_or_create(plat, "mobile_app", f"{WH}_{key}", suggested_object_id=eid, device_id=dev.id, config_entry=ma)
     hass.states.async_set("sensor.kitchen_battery_level", "50")
     hass.states.async_set("sensor.kitchen_light_level", "0")
-    hass.states.async_set("sensor.kitchen_app_settings", "clock", {"brightness": 120, "clock_theme": "plum", "idle_clock": True, "night_start": "22:00", "night_end": "07:00", "zoom": 100})
+    hass.states.async_set("sensor.kitchen_app_settings", "clock", {"brightness": 120, "clock_theme": "christmas", "clock_snow": True, "idle_clock": True, "night_start": "22:00", "night_end": "07:00", "zoom": 100})
     hass.states.async_set("switch.kitchen_tablet_relay", "off")
     hass.states.async_set("weather.home_2", "sunny", {"temperature": 18.4, "humidity": 40})
     hass.states.async_set("sensor.kitchen_temperature", "22.6")
@@ -57,7 +57,8 @@ async def test_flow_and_entities(hass, tablet):
     states = {s.entity_id: s.state for s in hass.states.async_all() if "wall_tablet" in s.entity_id}
     print("\n".join(f"{k} = {v}" for k, v in sorted(states.items())))
     assert states["number.wall_tablet_brightness"] == "120"
-    assert states["select.wall_tablet_clock_theme"] == "plum"
+    assert states["select.wall_tablet_clock_theme"] == "christmas"
+    assert states["switch.wall_tablet_clock_snow_animation"] == "on"
     assert states["switch.wall_tablet_night_off"] == "on"
     assert states["time.wall_tablet_night_starts"] == "22:00:00"
 
@@ -109,4 +110,93 @@ async def test_flow_and_entities(hass, tablet):
     r = await hass.config_entries.options.async_configure(r["flow_id"], {**entry.options, "charge_low": 90, "charge_high": 80})
     assert r["errors"] == {"charge_high": "charge_range"}
 
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def _setup(hass, dev, **opts):
+    r = await hass.config_entries.flow.async_init("hawall", context={"source": "user"})
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], {"device_id": dev.id, "room": "المطبخ"})
+    base = {"charging_control": False, "charge_low": 20, "charge_high": 80, "clock_cards": False,
+            "auto_brightness": False, "min_brightness": 15, "max_brightness": 255, "max_lux": 400,
+            "offline_alert": False, "offline_minutes": 15}
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], {**base, **opts})
+    await hass.async_block_till_done()
+    return r["result"]
+
+
+async def test_update_from_local_apk(hass, tablet, tmp_path):
+    dev, fake = tablet
+    dr.async_get(hass).async_update_device(dev.id, sw_version="1.0.30")
+    (tmp_path / "ha-wall-36.apk").write_bytes(b"x" * 200_000)
+    from custom_components.hawall.releases import ReleaseChecker
+    ReleaseChecker.get(hass).www = tmp_path
+    await _setup(hass, dev)
+    st = hass.states.get("update.wall_tablet_app")
+    assert st.state == "on", st
+    assert st.attributes["installed_version"] == "1.0.30" and st.attributes["latest_version"] == "1.0.36"
+    await hass.services.async_call("update", "install", {"entity_id": "update.wall_tablet_app"}, blocking=True)
+    assert fake.sent[-1] == ("command_update", {"target": [WH], "data": {"url": "/local/ha-wall-36.apk"}})
+    assert hass.states.get("update.wall_tablet_app").attributes["in_progress"] is True
+    # tablet restarts and re-registers with the new version
+    dr.async_get(hass).async_update_device(dev.id, sw_version="1.0.36")
+    await hass.async_block_till_done()
+    st = hass.states.get("update.wall_tablet_app")
+    assert st.state == "off" and st.attributes["in_progress"] is False
+
+
+async def test_update_from_github(hass, tablet, tmp_path, aioclient_mock):
+    dev, fake = tablet
+    dr.async_get(hass).async_update_device(dev.id, sw_version="9")
+    from custom_components.hawall.releases import ReleaseChecker
+    ReleaseChecker.get(hass).www = tmp_path
+    (tmp_path / "ha-wall-5.apk").write_bytes(b"old")
+    aioclient_mock.get("https://api.github.com/repos/taqee/ha-wall/releases/latest", json={
+        "tag_name": "build-40", "html_url": "https://github.com/taqee/ha-wall/releases/tag/build-40",
+        "assets": [{"name": "ha-wall-40.apk", "url": "https://api.github.com/repos/taqee/ha-wall/releases/assets/1"}]})
+    aioclient_mock.get("https://api.github.com/repos/taqee/ha-wall/releases/assets/1", status=302,
+                       headers={"Location": "https://objects.example/apk?sig=1"})
+    aioclient_mock.get("https://objects.example/apk?sig=1", content=b"A" * 300_000)
+    await _setup(hass, dev, github_token="tok")
+    st = hass.states.get("update.wall_tablet_app")
+    assert st.attributes["installed_version"] == "1.0.9" and st.attributes["latest_version"] == "1.0.40"
+    await hass.services.async_call("update", "install", {"entity_id": "update.wall_tablet_app"}, blocking=True)
+    assert fake.sent[-1][1]["data"] == {"url": "/local/ha-wall-40.apk"}
+    assert (tmp_path / "ha-wall-40.apk").stat().st_size == 300_000
+    assert not (tmp_path / "ha-wall-5.apk").exists()
+    # token sent to GitHub API but not to the storage URL
+    calls = aioclient_mock.mock_calls
+    assert calls[0][3]["Authorization"] == "Bearer tok"
+    assert "Authorization" not in (calls[-1][3] or {})
+
+
+async def test_doorbell(hass, tablet):
+    dev, fake = tablet
+    reg = er.async_get(hass)
+    reg.async_get_or_create("sensor", "mobile_app", f"{WH}_dashboard", suggested_object_id="kitchen_dashboard", device_id=dev.id)
+    url = "http://ha:8123/lovelace/0"
+    hass.states.async_set("sensor.kitchen_dashboard", "ok", {"url": url})
+    hass.states.async_set("binary_sensor.door_visitor", "off")
+    entry = await _setup(hass, dev, doorbell=True, doorbell_sensor="binary_sensor.door_visitor",
+                         doorbell_camera="camera.door_fluent", doorbell_seconds=60)
+    assert hass.states.get("switch.wall_tablet_doorbell_camera").state == "on"
+    hass.states.async_set("binary_sensor.door_visitor", "on")
+    await hass.async_block_till_done()
+    target = url + "?more-info-entity-id=camera.door_fluent"
+    assert fake.sent[-1] == ("command_url", {"target": [WH], "data": {"url": target}})
+    hass.states.async_set("sensor.kitchen_dashboard", "ok", {"url": target})
+    n = len(fake.sent)
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
+    await hass.async_block_till_done()
+    assert fake.sent[-1] == ("command_url", {"target": [WH], "data": {"url": url}})
+
+    # second ring, but someone touched and went to another page -> no return
+    hass.states.async_set("binary_sensor.door_visitor", "off")
+    hass.states.async_set("sensor.kitchen_dashboard", "ok", {"url": url})
+    hass.states.async_set("binary_sensor.door_visitor", "on")
+    await hass.async_block_till_done()
+    hass.states.async_set("sensor.kitchen_dashboard", "ok", {"url": "http://ha:8123/lovelace/lights"})
+    n = len(fake.sent)
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=200))
+    await hass.async_block_till_done()
+    assert len(fake.sent) == n
     assert await hass.config_entries.async_unload(entry.entry_id)

@@ -24,6 +24,10 @@ from homeassistant.util import dt as dt_util
 from .const import (
     CONF_ALERT_NOTIFY,
     CONF_CHARGE_HIGH,
+    CONF_DOORBELL_CAMERA,
+    CONF_DOORBELL_PATH,
+    CONF_DOORBELL_SECONDS,
+    CONF_DOORBELL_SENSOR,
     CONF_CHARGE_LOW,
     CONF_HUMIDITY,
     CONF_LIGHTS,
@@ -40,8 +44,10 @@ from .const import (
     FEAT_BRIGHTNESS,
     FEAT_CHARGING,
     FEAT_CLOCK_CARDS,
+    FEAT_DOORBELL,
     FEAT_OFFLINE,
     S_BATTERY,
+    S_DASHBOARD,
     S_LIGHT,
 )
 from .tablet import Tablet
@@ -103,6 +109,9 @@ class TabletLogic:
         self._last_cards: list | None = None
         self._cards_sent_at = None
         self._offline = False
+        self._door_return = None  # cancel handle for the return-to-dashboard timer
+        self._door_prev: str | None = None
+        self._door_url: str | None = None
 
     def opt(self, key: str) -> Any:
         return self.o.get(key, DEFAULTS.get(key))
@@ -125,6 +134,9 @@ class TabletLogic:
 
     @callback
     def stop(self) -> None:
+        if self._door_return is not None:
+            self._door_return()
+            self._door_return = None
         if self._wait_start is not None:
             self._wait_start()
             self._wait_start = None
@@ -167,6 +179,9 @@ class TabletLogic:
         if self.opt(FEAT_OFFLINE):
             self._track([battery], self._offline_check)
             self._every(60, self._offline_check)
+
+        if self.opt(FEAT_DOORBELL) and self.opt(CONF_DOORBELL_SENSOR):
+            self._track([self.opt(CONF_DOORBELL_SENSOR)], self._doorbell)
 
     # ---------------- charging 20-80 ----------------
 
@@ -328,3 +343,49 @@ class TabletLogic:
             await self.hass.services.async_call("notify", svc, data)
         except Exception as err:  # noqa: BLE001
             _LOGGER.warning("Offline alert via notify.%s failed: %s", svc, err)
+
+    # ---------------- doorbell ----------------
+
+    def _current_url(self) -> str | None:
+        st = self.t.state(S_DASHBOARD)
+        return st.attributes.get("url") if st is not None else None
+
+    def _door_target(self, prev: str | None) -> str | None:
+        if path := (self.opt(CONF_DOORBELL_PATH) or "").strip():
+            return path
+        cam = self.opt(CONF_DOORBELL_CAMERA)
+        if not cam:
+            return None
+        # Camera pop-up over the current dashboard; the live stream runs only while it is open.
+        base = (prev or "/lovelace/0").split("?", 1)[0].split("#", 1)[0]
+        return f"{base}?more-info-entity-id={cam}"
+
+    async def _doorbell(self, event: Event) -> None:
+        old, new = event.data.get("old_state"), event.data.get("new_state")
+        if new is None or new.state != STATE_ON or (old is not None and old.state == STATE_ON):
+            return
+        cur = self._current_url()
+        # A second ring while the camera is up keeps the page we came from.
+        prev = self._door_prev if self._door_return is not None else cur
+        target = self._door_target(prev)
+        if not target:
+            return
+        if not await self.t.try_send("command_url", {"url": target}):
+            return
+        _LOGGER.info("%s: doorbell -> %s", self.t.room, target)
+        self._door_prev, self._door_url = prev, target
+        if self._door_return is not None:
+            self._door_return()
+        self._door_return = async_call_later(
+            self.hass, int(self.opt(CONF_DOORBELL_SECONDS)), self._doorbell_done
+        )
+
+    async def _doorbell_done(self, _now=None) -> None:
+        self._door_return = None
+        prev, target = self._door_prev, self._door_url
+        cur = self._current_url() or ""
+        # Go back only if the camera is still showing (a touch that closed it or moved away wins).
+        showing = bool(target) and target in cur
+        prev = prev or (target.split("?", 1)[0] if target and "?" in target else "/")
+        if showing or not cur:
+            await self.t.try_send("command_url", {"url": prev})

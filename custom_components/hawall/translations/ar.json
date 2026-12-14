@@ -28,7 +28,13 @@
           "max_lux": "الضوء (lux) اللي يوصل بيه لأعلى سطوع",
           "offline_alert": "تنبيه إذا التابلت وقف يبعث",
           "offline_minutes": "كم دقيقة بدون بيانات قبل التنبيه",
-          "alert_notify": "تنبيه إضافي للموبايل (مثلاً notify.mobile_app_taqi_phone)"
+          "alert_notify": "تنبيه إضافي للموبايل (مثلاً notify.mobile_app_taqi_phone)",
+          "github_token": "GitHub token لتحديث التطبيق (قراءة بس، يكفي على تابلت واحد)",
+          "doorbell": "يطلع كاميرا الجرس لما أحد يدك",
+          "doorbell_sensor": "سنسر الجرس (مثلاً binary_sensor.door_visitor)",
+          "doorbell_camera": "كاميرا الجرس (تطلع كنافذة)",
+          "doorbell_path": "أو صفحة داشبورد تنفتح بدالها (مثلاً /lovelace/door)",
+          "doorbell_seconds": "يرجع للداشبورد بعد"
         }
       }
     },
@@ -62,7 +68,13 @@
           "max_lux": "الضوء (lux) اللي يوصل بيه لأعلى سطوع",
           "offline_alert": "تنبيه إذا التابلت وقف يبعث",
           "offline_minutes": "كم دقيقة بدون بيانات قبل التنبيه",
-          "alert_notify": "تنبيه إضافي للموبايل (مثلاً notify.mobile_app_taqi_phone)"
+          "alert_notify": "تنبيه إضافي للموبايل (مثلاً notify.mobile_app_taqi_phone)",
+          "github_token": "GitHub token لتحديث التطبيق (قراءة بس، يكفي على تابلت واحد)",
+          "doorbell": "يطلع كاميرا الجرس لما أحد يدك",
+          "doorbell_sensor": "سنسر الجرس (مثلاً binary_sensor.door_visitor)",
+          "doorbell_camera": "كاميرا الجرس (تطلع كنافذة)",
+          "doorbell_path": "أو صفحة داشبورد تنفتح بدالها (مثلاً /lovelace/door)",
+          "doorbell_seconds": "يرجع للداشبورد بعد"
         }
       }
     },
@@ -100,7 +112,15 @@
     },
     "select": {
       "clock_theme": {
-        "name": "لون الساعة"
+        "name": "لون الساعة",
+        "state": {
+          "auto": "تلقائي (كريسمس بموسمه)",
+          "midnight": "Midnight",
+          "forest": "Forest",
+          "plum": "Plum",
+          "ember": "Ember",
+          "christmas": "كريسمس"
+        }
       },
       "keepalive_mode": {
         "name": "إبقاء الواي فاي"
@@ -142,6 +162,12 @@
       },
       "offline_alert": {
         "name": "تنبيه الانطفاء"
+      },
+      "clock_snow": {
+        "name": "حركة الثلج بالساعة"
+      },
+      "doorbell": {
+        "name": "كاميرا الجرس"
       }
     },
     "time": {
@@ -175,6 +201,11 @@
     "text": {
       "open_page": {
         "name": "فتح صفحة"
+      }
+    },
+    "update": {
+      "app_update": {
+        "name": "التطبيق"
       }
     }
   },
