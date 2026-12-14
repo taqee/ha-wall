@@ -53,6 +53,7 @@ object ClockIcons {
         canvas.translate(x, y)
         canvas.scale(size / 64f, size / 64f)
         p.shader = null; s.shader = null
+        p.color = Color.BLACK; s.color = Color.BLACK // opaque: the paint alpha also scales gradients
         when (name) {
             "sunny" -> sun(canvas, 32f, 32f, 12f)
             "night" -> moon(canvas, 32f, 30f, 15f)
@@ -61,12 +62,12 @@ object ClockIcons {
             "cloudy" -> { cloud(canvas, "#C9D2E0", "#6E7B90", -6f, -6f, .9f); cloud(canvas, "#FFFFFF", "#AEB9C8", 4f, 4f, .95f) }
             "rainy" -> {
                 cloud(canvas, "#FFFFFF", "#AEB9C8", 0f, -6f, 1f)
-                s.strokeWidth = 4f; s.shader = lin("#8FD3FF", "#3D8BFF", 0f, 46f, 0f, 58f)
+                s.strokeWidth = 4f; s.alpha = 255; s.shader = lin("#8FD3FF", "#3D8BFF", 0f, 46f, 0f, 58f)
                 for ((dx, dy) in listOf(22f to 46f, 32f to 49f, 42f to 46f)) canvas.drawLine(dx, dy, dx - 4f, dy + 9f, s)
             }
             "storm" -> {
                 cloud(canvas, "#C9D2E0", "#6E7B90", 0f, -6f, 1f)
-                p.shader = lin("#FFE57A", "#FFB21E", 0f, 38f, 0f, 62f)
+                p.alpha = 255; p.shader = lin("#FFE57A", "#FFB21E", 0f, 38f, 0f, 62f)
                 canvas.drawPath(poly(34f, 38f, 25f, 52f, 32f, 52f, 28f, 62f, 41f, 46f, 34f, 46f, 38f, 38f), p)
             }
             "snow" -> {
@@ -75,18 +76,18 @@ object ClockIcons {
                 for ((dx, dy) in listOf(22f to 50f, 32f to 55f, 42f to 50f)) canvas.drawCircle(dx, dy, 3.2f, p)
             }
             "fog" -> {
-                p.shader = lin("#E5EAF1", "#8F9AAB", 10f, 0f, 60f, 0f)
+                p.alpha = 255; p.shader = lin("#E5EAF1", "#8F9AAB", 10f, 0f, 60f, 0f)
                 for ((fx, fy, w) in listOf(Triple(14f, 22f, 50f), Triple(10f, 32f, 42f), Triple(16f, 42f, 48f)))
                     canvas.drawRoundRect(RectF(fx, fy, fx + w, fy + 5.5f), 2.75f, 2.75f, p)
             }
             "home" -> {
-                p.shader = lin("#7DF0DD", "#2FA8C8", 0f, 10f, 0f, 54f)
+                p.alpha = 255; p.shader = lin("#7DF0DD", "#2FA8C8", 0f, 10f, 0f, 54f)
                 canvas.drawPath(poly(32f, 10f, 55f, 29f, 50f, 30f, 50f, 54f, 14f, 54f, 14f, 30f, 9f, 29f), p)
                 p.shader = null; p.color = Color.argb(140, 5, 20, 30)
                 canvas.drawRoundRect(RectF(27f, 38f, 37f, 54f), 3f, 3f, p)
             }
             "humidity" -> {
-                p.shader = lin("#8FD3FF", "#3D7DFF", 0f, 8f, 0f, 55f)
+                p.alpha = 255; p.shader = lin("#8FD3FF", "#3D7DFF", 0f, 8f, 0f, 55f)
                 val d = Path().apply {
                     moveTo(32f, 8f); cubicTo(40f, 20f, 48f, 30f, 48f, 39f)
                     arcTo(RectF(16f, 23f, 48f, 55f), 0f, 180f); cubicTo(16f, 30f, 24f, 20f, 32f, 8f); close()
@@ -104,7 +105,7 @@ object ClockIcons {
                     if (!open) lineTo(43f, 28f)
                 }
                 canvas.drawPath(sh, s)
-                p.shader = if (open) lin("#FFD28A", "#FF8A3D", 0f, 27f, 0f, 55f) else lin("#C9BFFF", "#7A68FF", 0f, 27f, 0f, 55f)
+                p.alpha = 255; p.shader = if (open) lin("#FFD28A", "#FF8A3D", 0f, 27f, 0f, 55f) else lin("#C9BFFF", "#7A68FF", 0f, 27f, 0f, 55f)
                 canvas.drawRoundRect(RectF(14f, 27f, 50f, 55f), 8f, 8f, p)
                 p.shader = null; p.color = Color.argb(150, 20, 10, 60)
                 canvas.drawCircle(32f, 39f, 3.5f, p)
@@ -112,7 +113,7 @@ object ClockIcons {
             }
             "bulb" -> {
                 p.color = Color.argb(46, 255, 200, 80); canvas.drawCircle(32f, 26f, 20f, p)
-                p.shader = RadialGradient(26f, 14f, 30f, c("#FFF3B0"), c("#FFB93D"), Shader.TileMode.CLAMP)
+                p.alpha = 255; p.shader = RadialGradient(26f, 14f, 30f, c("#FFF3B0"), c("#FFB93D"), Shader.TileMode.CLAMP)
                 val b = Path().apply { addCircle(32f, 24f, 16f, Path.Direction.CW) }
                 b.op(poly(22f, 33f, 42f, 33f, 40f, 45f, 24f, 45f), Path.Op.UNION)
                 canvas.drawPath(b, p)
@@ -120,12 +121,12 @@ object ClockIcons {
                 p.color = c("#9AA2B1"); canvas.drawRoundRect(RectF(26f, 53f, 38f, 57.5f), 2.25f, 2.25f, p)
             }
             "toggle" -> {
-                p.shader = lin("#7DF0B0", "#22B57A", 6f, 0f, 58f, 0f)
+                p.alpha = 255; p.shader = lin("#7DF0B0", "#22B57A", 6f, 0f, 58f, 0f)
                 canvas.drawRoundRect(RectF(6f, 20f, 58f, 46f), 13f, 13f, p)
                 p.shader = null; p.color = c("#F5FFF9"); canvas.drawCircle(45f, 33f, 10f, p)
             }
             "bolt" -> {
-                p.shader = lin("#FFE57A", "#FFB21E", 0f, 6f, 0f, 58f)
+                p.alpha = 255; p.shader = lin("#FFE57A", "#FFB21E", 0f, 6f, 0f, 58f)
                 canvas.drawPath(poly(36f, 6f, 16f, 36f, 30f, 36f, 26f, 58f, 48f, 26f, 34f, 26f), p)
             }
             else -> { p.color = Color.argb(200, 200, 210, 225); canvas.drawCircle(32f, 32f, 8f, p) }
@@ -135,7 +136,7 @@ object ClockIcons {
     }
 
     private fun sun(cv: Canvas, cx: Float, cy: Float, r: Float) {
-        p.shader = RadialGradient(cx - .3f * r, cy - .4f * r, 1.6f * r, c("#FFE08A"), c("#FF9F2E"), Shader.TileMode.CLAMP)
+        p.alpha = 255; p.shader = RadialGradient(cx - .3f * r, cy - .4f * r, 1.6f * r, c("#FFE08A"), c("#FF9F2E"), Shader.TileMode.CLAMP)
         cv.drawCircle(cx, cy, r, p)
         p.shader = null
         s.shader = null; s.color = c("#FFC24D"); s.strokeWidth = 3.5f
@@ -149,7 +150,7 @@ object ClockIcons {
     private fun moon(cv: Canvas, cx: Float, cy: Float, r: Float) {
         val m = Path().apply { addCircle(cx, cy, r, Path.Direction.CW) }
         m.op(Path().apply { addCircle(cx + r * .55f, cy - r * .45f, r * .85f, Path.Direction.CW) }, Path.Op.DIFFERENCE)
-        p.shader = RadialGradient(cx - .3f * r, cy - .4f * r, 1.6f * r, c("#F1F3FF"), c("#9AA6FF"), Shader.TileMode.CLAMP)
+        p.alpha = 255; p.shader = RadialGradient(cx - .3f * r, cy - .4f * r, 1.6f * r, c("#F1F3FF"), c("#9AA6FF"), Shader.TileMode.CLAMP)
         cv.drawPath(m, p)
         p.shader = null
     }
@@ -162,7 +163,7 @@ object ClockIcons {
             addCircle(46f, 37f, 10f, Path.Direction.CW)
             addRoundRect(RectF(13f, 35f, 56f, 48f), 6.5f, 6.5f, Path.Direction.CW)
         }
-        p.shader = lin(top, bottom, 0f, 15f, 0f, 48f)
+        p.alpha = 255; p.shader = lin(top, bottom, 0f, 15f, 0f, 48f)
         cv.drawPath(path, p)
         p.shader = null
         cv.restore()
