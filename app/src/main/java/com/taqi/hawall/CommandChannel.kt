@@ -92,8 +92,12 @@ class CommandChannel(
                     backoffMs = 5_000L
                     setStatus("connected")
                 } else {
+                    // e.g. "Webhook ID not found" right after a re-register, or a token of another
+                    // HA user. Don't sit on a dead socket: close and retry with backoff.
                     Log.w(TAG, "Subscribe failed: $text")
-                    setStatus("subscribe failed")
+                    val err = msg.optJSONObject("error")?.optString("code").orEmpty()
+                    setStatus(if (err.isEmpty()) "subscribe failed" else "subscribe failed ($err)")
+                    webSocket.close(1000, null)
                 }
             }
             "event" -> {
@@ -106,7 +110,12 @@ class CommandChannel(
     }
 
     override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-        if (webSocket === ws) { ws = null; setStatus("disconnected"); reconnectLater() }
+        // Keep a more specific status (auth invalid / subscribe failed) visible in HA.
+        if (webSocket === ws) {
+            ws = null
+            if (AppState.commandChannel == "connected") setStatus("disconnected")
+            reconnectLater()
+        }
     }
 
     override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {

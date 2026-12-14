@@ -7,14 +7,13 @@ versionName is "1.0.<N>". One shared, cached checker serves all tablets.
 from __future__ import annotations
 
 import asyncio
-from dataclasses import dataclass
 import logging
-from pathlib import Path
 import re
 import time
+from dataclasses import dataclass
+from pathlib import Path
 
 import aiohttp
-
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
