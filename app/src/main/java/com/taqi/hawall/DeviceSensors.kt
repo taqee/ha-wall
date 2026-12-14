@@ -1,11 +1,20 @@
 package com.taqi.hawall
 
+import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.hardware.SensorManager
 import android.net.wifi.WifiManager
 import android.os.BatteryManager
+import android.os.Build
+import android.os.PowerManager
+import android.os.SystemClock
 import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 
 /** One sensor as Home Assistant's mobile_app integration expects it. */
 data class Sensor(
@@ -138,7 +147,104 @@ object DeviceSensors {
             // Which WebView renders the dashboard (LineageOS updates it with each OTA).
             attributes = JSONObject().put("webview", webViewVersion()),
         )
+        list += extras(context)
         return list
+    }
+
+    /** Sensors modelled on what Fully Kiosk exposes to HA, kept to cheap reads done at push time. */
+    private fun extras(context: Context): List<Sensor> {
+        val list = mutableListOf<Sensor>()
+
+        // Dashboard: is the page actually up? (loading / loaded / error)
+        list += Sensor(
+            uniqueId = "dashboard", name = "Dashboard", type = "sensor",
+            state = AppState.pageState,
+            icon = when (AppState.pageState) {
+                "loaded" -> "mdi:view-dashboard"
+                "error" -> "mdi:view-dashboard-outline"
+                else -> "mdi:progress-clock"
+            },
+            attributes = JSONObject()
+                .put("url", AppState.currentUrl)
+                .put("renderer_crashes", AppState.rendererCrashes),
+        )
+
+        // Ambient light, only if the tablet has the sensor.
+        if (hasLightSensor(context)) {
+            list += Sensor(
+                uniqueId = "light_level", name = "Light Level", type = "sensor",
+                state = AppState.lux?.let { Math.round(it) } ?: 0, icon = "mdi:brightness-5",
+                deviceClass = "illuminance", unit = "lx", stateClass = "measurement",
+            )
+        }
+
+        // Free RAM (what the WebView + HA frontend leave over).
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val mi = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
+        list += Sensor(
+            uniqueId = "memory_free", name = "Memory Free", type = "sensor",
+            state = mi.availMem / MB, icon = "mdi:memory",
+            deviceClass = "data_size", unit = "MB", stateClass = "measurement",
+            entityCategory = "diagnostic",
+            attributes = JSONObject()
+                .put("total_mb", mi.totalMem / MB)
+                .put("low_memory", mi.lowMemory),
+        )
+
+        // Thermal throttling state (Android 10+), no permission needed.
+        if (Build.VERSION.SDK_INT >= 29) {
+            val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+            val attrs = JSONObject()
+            if (Build.VERSION.SDK_INT >= 30) {
+                val h = runCatching { pm.getThermalHeadroom(0) }.getOrDefault(Float.NaN)
+                if (!h.isNaN()) attrs.put("headroom", Math.round(h * 100) / 100.0)
+            }
+            list += Sensor(
+                uniqueId = "thermal_status", name = "Thermal Status", type = "sensor",
+                state = thermalText(pm.currentThermalStatus), icon = "mdi:thermometer-alert",
+                entityCategory = "diagnostic", attributes = attrs,
+            )
+        }
+
+        // When the tablet booted and when the app (re)started: handy to spot crashes/reboots.
+        list += Sensor(
+            uniqueId = "last_boot", name = "Last Boot", type = "sensor",
+            state = iso(bootTime), icon = "mdi:restart",
+            deviceClass = "timestamp", entityCategory = "diagnostic",
+        )
+        list += Sensor(
+            uniqueId = "app_started", name = "App Started", type = "sensor",
+            state = iso(AppState.appStartedAt), icon = "mdi:application-cog",
+            deviceClass = "timestamp", entityCategory = "diagnostic",
+        )
+        return list
+    }
+
+    private const val MB = 1024L * 1024L
+
+    /** Computed once per process so it doesn't jitter by a second between pushes. */
+    private val bootTime: Long by lazy {
+        (System.currentTimeMillis() - SystemClock.elapsedRealtime()) / 1000 * 1000
+    }
+
+    private fun iso(ms: Long): String =
+        SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }.format(Date(ms))
+
+    fun hasLightSensor(context: Context): Boolean =
+        (context.getSystemService(Context.SENSOR_SERVICE) as SensorManager)
+            .getDefaultSensor(android.hardware.Sensor.TYPE_LIGHT) != null
+
+    private fun thermalText(s: Int) = when (s) {
+        PowerManager.THERMAL_STATUS_NONE -> "none"
+        PowerManager.THERMAL_STATUS_LIGHT -> "light"
+        PowerManager.THERMAL_STATUS_MODERATE -> "moderate"
+        PowerManager.THERMAL_STATUS_SEVERE -> "severe"
+        PowerManager.THERMAL_STATUS_CRITICAL -> "critical"
+        PowerManager.THERMAL_STATUS_EMERGENCY -> "emergency"
+        PowerManager.THERMAL_STATUS_SHUTDOWN -> "shutdown"
+        else -> "unknown"
     }
 
     @Suppress("DEPRECATION")

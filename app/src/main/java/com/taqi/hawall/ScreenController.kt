@@ -23,6 +23,17 @@ object AppState {
     @Volatile var cameraStatus = "off"
     @Volatile var commandChannel = "disconnected"
 
+    // Dashboard (WebView) state, reported as the "Dashboard" sensor.
+    @Volatile var pageState = "loading"          // loading / loaded / error
+    @Volatile var currentUrl = ""
+    @Volatile var rendererCrashes = 0
+
+    /** Ambient light in lux, null until the light sensor reports (or if there is none). */
+    @Volatile var lux: Float? = null
+
+    /** Wall-clock time this app process started. */
+    val appStartedAt = System.currentTimeMillis()
+
     /** Called when something changed that HA should see right away. */
     @Volatile var onChange: (() -> Unit)? = null
     fun changed() = onChange?.invoke()

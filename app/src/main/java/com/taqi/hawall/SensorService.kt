@@ -46,6 +46,7 @@ class SensorService : Service() {
     @Volatile private var failures = 0
     private var motion: MotionDetector? = null
     private var commands: CommandChannel? = null
+    private var light: LightMonitor? = null
     private lateinit var keepAlive: WifiKeepAlive
 
     /** Starts/stops the Wi-Fi keep-alive according to the setting and screen state. */
@@ -134,6 +135,7 @@ class SensorService : Service() {
             motion = MotionDetector(this, { prefs.motionSensitivity }, ::onMotion).also { it.start() }
         }
         commands = CommandChannel(this, ::onCommand).also { it.start() }
+        light = LightMonitor(this) { main.post { scheduleSend(500) } }.also { it.start() }
 
         io.execute { runCatching { client.updateRegistration() } }
         main.post(heartbeat)
@@ -214,6 +216,7 @@ class SensorService : Service() {
         motion?.stop(); motion = null
         if (::keepAlive.isInitialized) keepAlive.stop()
         commands?.stop(); commands = null
+        light?.stop(); light = null
         AppState.onChange = null
         netCallback?.let { cb ->
             runCatching { (getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager).unregisterNetworkCallback(cb) }

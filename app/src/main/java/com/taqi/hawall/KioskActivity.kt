@@ -305,11 +305,24 @@ class KioskActivity : Activity() {
         wv.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = false
 
+            override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
+                setPageState("loading", url)
+            }
+
             override fun onPageFinished(view: WebView, url: String?) {
                 view.evaluateJavascript(viewportJs(), null)
                 if (!inError) {
                     status.visibility = View.GONE
                     retryDelayMs = INITIAL_RETRY_MS
+                    setPageState("loaded", url)
+                }
+            }
+
+            // HA is a single-page app: panel changes are history pushes, not page loads.
+            override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
+                if (url != null && url != AppState.currentUrl) {
+                    AppState.currentUrl = url
+                    AppState.changed()
                 }
             }
 
@@ -329,6 +342,8 @@ class KioskActivity : Activity() {
 
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
                 Log.e(TAG, "WebView renderer gone (crash=${detail.didCrash()}), rebuilding")
+                AppState.rendererCrashes++
+                setPageState("error", null)
                 rebuildWebView()
                 return true   // we handled it; don't kill the app
             }
@@ -391,8 +406,18 @@ class KioskActivity : Activity() {
         webView?.loadUrl(url)
     }
 
+    /** Feeds the "Dashboard" sensor; pushes to HA only when the state actually changes. */
+    private fun setPageState(state: String, url: String?) {
+        url?.let { AppState.currentUrl = it }
+        if (AppState.pageState != state) {
+            AppState.pageState = state
+            AppState.changed()
+        }
+    }
+
     private fun showError() {
         inError = true
+        setPageState("error", null)
         status.text = "Reconnecting to Home Assistant…\n(retry in ${retryDelayMs / 1000}s — tap to retry now)"
         status.visibility = View.VISIBLE
         main.removeCallbacks(retry)

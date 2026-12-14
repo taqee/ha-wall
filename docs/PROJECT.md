@@ -64,8 +64,15 @@
 | `motion` | binary_sensor | من الكاميرا، يرجع off بعد 30 ثانية؛ attribute `camera` يبين حالة الكاميرا |
 | `screen_on` | binary_sensor | attributes: `dimmed`, `full_off_available` |
 | `command_channel` | sensor | connected / disconnected؛ attribute `webview` = حزمة ونسخة WebView |
+| `dashboard` | sensor | loaded / loading / error؛ attributes: `url`, `renderer_crashes` |
+| `light_level` | sensor lx | حساس الإضاءة؛ push فوري إذا تغيّر >30٪ و>5lx، أقصى مرة كل 30 ثانية (listener ~1Hz batched) |
+| `memory_free` | sensor MB | attributes: `total_mb`, `low_memory` |
+| `thermal_status` | sensor | `PowerManager.currentThermalStatus`؛ attribute `headroom` |
+| `last_boot` | sensor timestamp | |
+| `app_started` | sensor timestamp | |
 
-- تتحدث فوراً وي أي تغيير بالشحن/النسبة/الحركة، + heartbeat كل 5 دقايق، + بعد رجوع الشبكة.
+- السنسرات الإضافية (مستوحاة من Fully Kiosk) تنقرا بس وقت الإرسال، فما تاخذ رام؛ الوحيد اللي يسمع بشكل مستمر هو حساس الإضاءة.
+- تتحدث فوراً وي أي تغيير بالشحن/النسبة/الحركة/حالة الداشبورد، + heartbeat كل 5 دقايق، + بعد رجوع الشبكة.
 - التوكن يُستخدم بس للتسجيل الأول؛ بعدها كلشي عبر webhook الجهاز. إذا انمسح الجهاز من HA (HTTP 410) يسجل نفسه من جديد.
 
 ### الحركة والشاشة
@@ -280,4 +287,4 @@ adb shell am start -n com.taqi.hawall/.KioskActivity
 - [ ] التأكد أن الكاميرا تكشف حركة والشاشة مطفية كلياً (attribute `camera`)؛ إذا لا → وضع التعتيم.
 - [ ] فصل VLAN لشبكة الـ IoT (مقترح).
 - [ ] ترقية GWN7670 لـ 1.0.27.18 عند توفرها.
-- أفكار: سنسر رام/حرارة معالج، OTA تحديث التطبيق من HA. (نوافذ `alert/confirm` صارت تشتغل وي WebView.)
+- أفكار: OTA تحديث التطبيق من HA. (نوافذ `alert/confirm` صارت تشتغل وي WebView.)

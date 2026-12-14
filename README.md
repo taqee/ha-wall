@@ -30,6 +30,12 @@
 | Motion | binary_sensor motion، من كاميرا التابلت الأمامية (attribute `camera` يبين حالة الكاميرا) |
 | Screen On | binary_sensor، هل الشاشة شغالة |
 | Command Channel | connected / disconnected، حالة استقبال الأوامر من HA. attribute `webview` يبين نسخة WebView المستخدمة |
+| Dashboard | loaded / loading / error. attributes: `url` الصفحة الحالية، `renderer_crashes` عدد مرات crash الـ WebView |
+| Light Level | lx من حساس الإضاءة (إذا موجود). يتحدث فوراً إذا الإضاءة تغيّرت أكثر من 30٪، وبحد أقصى مرة كل 30 ثانية |
+| Memory Free | الرام الفاضي بالـ MB. attributes: `total_mb`، `low_memory` |
+| Thermal Status | none / light / moderate / severe / critical… (حالة الحرارة والـ throttling). attribute `headroom` |
+| Last Boot | timestamp آخر تشغيل للجهاز |
+| App Started | timestamp آخر تشغيل للتطبيق (يكشف الـ crash أو التحديث) |
 
 ---
 
