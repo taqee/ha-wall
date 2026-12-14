@@ -46,7 +46,7 @@ S_BATTERY = "battery_level"
 S_LIGHT = "light_level"
 S_SETTINGS = "app_settings"
 
-CLOCK_THEMES = ["midnight", "forest", "plum", "ember"]
+CLOCK_THEMES = ["auto", "midnight", "forest", "plum", "ember", "christmas"]
 KEEPALIVE_MODES = ["off", "screen_on", "always"]
 
 SERVICE_COMMAND = "command"

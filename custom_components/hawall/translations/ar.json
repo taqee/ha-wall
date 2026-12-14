@@ -100,7 +100,15 @@
     },
     "select": {
       "clock_theme": {
-        "name": "لون الساعة"
+        "name": "لون الساعة",
+        "state": {
+          "auto": "تلقائي (كريسمس بموسمه)",
+          "midnight": "Midnight",
+          "forest": "Forest",
+          "plum": "Plum",
+          "ember": "Ember",
+          "christmas": "كريسمس"
+        }
       },
       "keepalive_mode": {
         "name": "إبقاء الواي فاي"
@@ -142,6 +150,9 @@
       },
       "offline_alert": {
         "name": "تنبيه الانطفاء"
+      },
+      "clock_snow": {
+        "name": "حركة الثلج بالساعة"
       }
     },
     "time": {

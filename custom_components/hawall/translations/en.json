@@ -100,7 +100,15 @@
     },
     "select": {
       "clock_theme": {
-        "name": "Clock theme"
+        "name": "Clock theme",
+        "state": {
+          "auto": "Auto (Christmas in season)",
+          "midnight": "Midnight",
+          "forest": "Forest",
+          "plum": "Plum",
+          "ember": "Ember",
+          "christmas": "Christmas"
+        }
       },
       "keepalive_mode": {
         "name": "Wi-Fi keep-alive"
@@ -142,6 +150,9 @@
       },
       "offline_alert": {
         "name": "Offline alert"
+      },
+      "clock_snow": {
+        "name": "Clock snow animation"
       }
     },
     "time": {

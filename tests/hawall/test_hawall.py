@@ -25,7 +25,7 @@ async def tablet(hass: HomeAssistant):
         reg.async_get_or_create(plat, "mobile_app", f"{WH}_{key}", suggested_object_id=eid, device_id=dev.id, config_entry=ma)
     hass.states.async_set("sensor.kitchen_battery_level", "50")
     hass.states.async_set("sensor.kitchen_light_level", "0")
-    hass.states.async_set("sensor.kitchen_app_settings", "clock", {"brightness": 120, "clock_theme": "plum", "idle_clock": True, "night_start": "22:00", "night_end": "07:00", "zoom": 100})
+    hass.states.async_set("sensor.kitchen_app_settings", "clock", {"brightness": 120, "clock_theme": "christmas", "clock_snow": True, "idle_clock": True, "night_start": "22:00", "night_end": "07:00", "zoom": 100})
     hass.states.async_set("switch.kitchen_tablet_relay", "off")
     hass.states.async_set("weather.home_2", "sunny", {"temperature": 18.4, "humidity": 40})
     hass.states.async_set("sensor.kitchen_temperature", "22.6")
@@ -57,7 +57,8 @@ async def test_flow_and_entities(hass, tablet):
     states = {s.entity_id: s.state for s in hass.states.async_all() if "wall_tablet" in s.entity_id}
     print("\n".join(f"{k} = {v}" for k, v in sorted(states.items())))
     assert states["number.wall_tablet_brightness"] == "120"
-    assert states["select.wall_tablet_clock_theme"] == "plum"
+    assert states["select.wall_tablet_clock_theme"] == "christmas"
+    assert states["switch.wall_tablet_clock_snow_animation"] == "on"
     assert states["switch.wall_tablet_night_off"] == "on"
     assert states["time.wall_tablet_night_starts"] == "22:00:00"
 

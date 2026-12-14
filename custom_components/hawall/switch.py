@@ -14,6 +14,7 @@ from .entity import HaWallEntity, SettingEntity
 
 SETTING_SWITCHES = {
     "idle_clock": False,
+    "clock_snow": False,
     "keep_screen_on": True,
     "full_screen_off": True,
     "wave_wake": True,
