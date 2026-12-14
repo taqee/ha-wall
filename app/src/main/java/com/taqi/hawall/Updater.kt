@@ -30,6 +30,9 @@ object Updater {
     private const val TAG = "Updater"
     const val ACTION_STATUS = "com.taqi.hawall.INSTALL_STATUS"
 
+    /** Android's install confirmation, waiting for the kiosk activity to show it. */
+    @Volatile var pendingConfirm: Intent? = null
+
     /** Returns a short result text for logs / toast / HA. "installing" = handed to Android. */
     fun update(context: Context, pathOrUrl: String): String {
         val prefs = Prefs(context)
@@ -117,9 +120,13 @@ class InstallResultReceiver : BroadcastReceiver() {
                 @Suppress("DEPRECATION")
                 val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
                 AppState.updateResult = "waiting for 'Update' tap on the tablet"
+                Updater.pendingConfirm = confirm
                 ScreenController.wake(context)
-                runCatching { context.startActivity(confirm?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                    .onFailure { AppState.updateResult = "Update needs a tap on the tablet, but the prompt couldn't open: ${it.message}" }
+                // Show it from the foreground kiosk (background starts are blocked on Android 10+).
+                // If the kiosk isn't up right now, its onResume shows it.
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    KioskActivity.current?.showPendingInstallPrompt()
+                }
             }
             PackageInstaller.STATUS_SUCCESS -> AppState.updateResult = "Update installed"
             else -> AppState.updateResult = "Update failed: ${msg.ifBlank { "status $status" }}"
