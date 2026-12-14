@@ -34,6 +34,15 @@ def build_number(version: str | None) -> int | None:
     return int(nums[-1]) if nums else None
 
 
+def clean_token(raw: str | None) -> str | None:
+    """Tolerate a pasted 'Bearer xxx' / 'token xxx', quotes or spaces."""
+    tok = (raw or "").strip().strip("'\"").strip()
+    for prefix in ("Bearer ", "bearer ", "token ", "Token "):
+        tok = tok.removeprefix(prefix)
+    tok = tok.strip()
+    return tok or None
+
+
 def version_name(build: int) -> str:
     return f"1.0.{build}"
 
@@ -66,7 +75,7 @@ class ReleaseChecker:
 
     def _token(self) -> str | None:
         for entry in self.hass.config_entries.async_entries(DOMAIN):
-            if tok := (entry.options.get(CONF_GITHUB_TOKEN) or "").strip():
+            if tok := clean_token(entry.options.get(CONF_GITHUB_TOKEN)):
                 return tok
         return None
 
@@ -93,9 +102,15 @@ class ReleaseChecker:
             timeout=aiohttp.ClientTimeout(total=20),
         ) as resp:
             if resp.status == 404:
-                return None  # no releases yet
+                # No releases yet, or a fine-grained token without access to this repo.
+                self.last_error = f"No release visible on {GITHUB_REPO} (HTTP 404): check the token's repository access"
+                return None
             if resp.status in (401, 403):
-                raise HomeAssistantError(f"GitHub token rejected (HTTP {resp.status})")
+                raise HomeAssistantError(
+                    f"GitHub token rejected (HTTP {resp.status}): expired, revoked or mistyped"
+                    if resp.status == 401
+                    else f"GitHub refused (HTTP {resp.status}): token needs Contents read on {GITHUB_REPO}"
+                )
             resp.raise_for_status()
             rel = await resp.json()
         build = build_number(rel.get("tag_name"))

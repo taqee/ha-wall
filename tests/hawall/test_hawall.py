@@ -243,3 +243,15 @@ async def test_device_reregistered(hass, tablet):
     assert t.webhook_id == new_wh, (other.id, dev.id)
     await t.send("command_reload")
     assert fake.sent[-1] == ("command_reload", {"target": [new_wh]})
+
+
+async def test_bad_token_is_visible(hass, tablet, tmp_path, aioclient_mock):
+    dev, fake = tablet
+    from custom_components.hawall.releases import ReleaseChecker, clean_token
+    assert clean_token(' "Bearer github_pat_x " ') == "github_pat_x"
+    ReleaseChecker.get(hass).www = tmp_path
+    aioclient_mock.get("https://api.github.com/repos/taqee/ha-wall/releases/latest", status=401)
+    await _setup(hass, dev, github_token="token github_pat_bad")
+    st = hass.states.get("update.wall_tablet_app")
+    assert "401" in st.attributes["release_summary"]
+    assert aioclient_mock.mock_calls[0][3]["Authorization"] == "Bearer github_pat_bad"
