@@ -98,9 +98,31 @@ class KioskActivity : Activity() {
         applyWindowFlags()
         webView?.onResume()
         webView?.resumeTimers()
+        resumedNow = true
+        showPendingInstallPrompt()
+    }
+
+    /**
+     * Android's "Update this app?" confirmation. It must be started from this visible activity:
+     * started from the install-result broadcast (background) it is silently blocked.
+     */
+    private var resumedNow = false
+
+    fun showPendingInstallPrompt() {
+        if (!resumedNow) return   // onResume will call again; a stopped activity can't start it
+        val confirm = Updater.pendingConfirm ?: return
+        Updater.pendingConfirm = null
+        try {
+            startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            Log.i(TAG, "Showing install confirmation")
+        } catch (e: Exception) {
+            AppState.updateResult = "Update prompt couldn't open: ${e.message}"
+            AppState.changed()
+        }
     }
 
     override fun onPause() {
+        resumedNow = false
         // Don't pause the WebView: HA keeps its websocket and stays live behind a screen-off.
         // Just make sure cookies (HA login) hit the disk.
         CookieManager.getInstance().flush()
