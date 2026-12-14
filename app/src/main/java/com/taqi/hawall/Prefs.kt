@@ -101,6 +101,14 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("assist_button", true)
         set(v) = sp.edit().putBoolean("assist_button", v).apply()
 
+    /**
+     * Wake word: stream the mic to HA so its wake word engine (openWakeWord add-on) can listen.
+     * Off by default. Costs ~32 KB/s of LAN traffic, almost no RAM on the tablet.
+     */
+    var wakeWord: Boolean
+        get() = sp.getBoolean("wake_word", false)
+        set(v) = sp.edit().putBoolean("wake_word", v).apply()
+
     /** Assist pipeline id; empty = HA's preferred pipeline. */
     var assistPipeline: String
         get() = sp.getString("assist_pipeline", "")!!.trim()

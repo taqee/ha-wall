@@ -44,6 +44,7 @@ class SettingsActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var assistOn: CheckBox
     private lateinit var pipeline: EditText
+    private lateinit var wakeOn2: CheckBox
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -104,6 +105,11 @@ class SettingsActivity : Activity() {
         col.addView(TextView(this).apply { text = "Voice (Assist)"; textSize = 18f; setPadding(0, pad * 2, 0, 0) })
         assistOn = CheckBox(this).apply { text = "Mic button (bottom-left) → Home Assistant Assist"; isChecked = prefs.assistButton }
         col.addView(assistOn)
+        wakeOn2 = CheckBox(this).apply {
+            text = "Wake word (HA listens via openWakeWord add-on; needs a pipeline with a wake word)"
+            isChecked = prefs.wakeWord
+        }
+        col.addView(wakeOn2)
         label("Assist pipeline id (optional, empty = preferred)")
         pipeline = field("", prefs.assistPipeline)
 
@@ -193,6 +199,10 @@ class SettingsActivity : Activity() {
         runCatching { applyZoomAndFont(this) }   // live, no restart
         prefs.assistButton = assistOn.isChecked
         prefs.assistPipeline = pipeline.text.toString()
+        prefs.wakeWord = wakeOn2.isChecked
+        if ((prefs.assistButton || prefs.wakeWord) &&
+            checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 8)
         prefs.motionEnabled = motionOn.isChecked
         prefs.wakeOnMotion = wakeOn.isChecked
         prefs.fullScreenOff = fullOff.isChecked

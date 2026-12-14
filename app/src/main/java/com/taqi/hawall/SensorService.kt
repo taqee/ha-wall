@@ -135,6 +135,9 @@ class SensorService : Service() {
             motion = MotionDetector(this, { prefs.motionSensitivity }, ::onMotion).also { it.start() }
         }
         commands = CommandChannel(this, ::onCommand).also { it.start() }
+        Assist.init(this)
+        Assist.onWake = { ScreenController.wake(this) }
+        Assist.setWake(prefs.wakeWord && hasMic())
         light = LightMonitor(this) { main.post { scheduleSend(500) } }.also { it.start() }
 
         io.execute { runCatching { client.updateRegistration() } }
@@ -191,7 +194,7 @@ class SensorService : Service() {
             }
             "command_assist" -> {
                 ScreenController.wake(this)
-                main.postDelayed({ KioskActivity.current?.startAssist() }, 500)
+                main.postDelayed({ KioskActivity.current?.startAssist() ?: Assist.pushToTalk() }, 500)
             }
             "command_reboot" -> io.execute {
                 if (!Root.run("svc power reboot || reboot")) toast("Reboot needs root (su)")
@@ -218,10 +221,17 @@ class SensorService : Service() {
         }
     }
 
+    private fun hasMic() =
+        checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
     private fun toast(text: String) = main.post { Toast.makeText(this, text, Toast.LENGTH_LONG).show() }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_PUSH_NOW) scheduleSend(0)
+        // Re-assert foreground types: a start from the visible kiosk grants camera/mic "while in use",
+        // which a start from BOOT_COMPLETED alone doesn't.
+        runCatching { startInForeground() }
+        if (prefs.wakeWord && hasMic()) Assist.setWake(true)
         return START_STICKY
     }
 
@@ -235,6 +245,8 @@ class SensorService : Service() {
         if (::keepAlive.isInitialized) keepAlive.stop()
         commands?.stop(); commands = null
         light?.stop(); light = null
+        Assist.setWake(false)
+        Assist.onWake = null
         AppState.onChange = null
         netCallback?.let { cb ->
             runCatching { (getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager).unregisterNetworkCallback(cb) }
@@ -326,6 +338,7 @@ class SensorService : Service() {
             if (prefs.motionEnabled &&
                 checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED
             ) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
+            if (Build.VERSION.SDK_INT >= 30 && prefs.wakeWord && hasMic()) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
             startForeground(NOTIF_ID, n, type)
         } else {
             startForeground(NOTIF_ID, n)

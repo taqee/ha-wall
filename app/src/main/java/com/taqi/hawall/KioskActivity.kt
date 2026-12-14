@@ -49,7 +49,8 @@ class KioskActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var dimOverlay: View
     private var webView: WebView? = null
-    private var assist: Assist? = null
+    private val imageCache by lazy { ImageCache(this) }
+    @Volatile private var haUrl = ""
     private var micButton: android.widget.ImageButton? = null
     private var assistBubble: TextView? = null
     private val hideBubble = Runnable { assistBubble?.visibility = View.GONE }
@@ -110,7 +111,7 @@ class KioskActivity : Activity() {
         netCallback?.let { cb ->
             runCatching { (getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager).unregisterNetworkCallback(cb) }
         }
-        assist?.stop()
+        if (Assist.ui === assistUi) Assist.ui = null
         destroyWebView()
         super.onDestroy()
     }
@@ -122,9 +123,8 @@ class KioskActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        val cam = permissions.indexOf(Manifest.permission.CAMERA)
-        if (requestCode == REQ_CAMERA && cam >= 0 && grantResults.getOrNull(cam) == PackageManager.PERMISSION_GRANTED) {
-            // Restart the service so it starts the camera with the right foreground type.
+        if (requestCode == REQ_CAMERA && grantResults.any { it == PackageManager.PERMISSION_GRANTED }) {
+            // Restart the service so it starts camera / wake word with the right foreground type.
             stopService(Intent(this, SensorService::class.java))
             SensorService.start(this, pushNow = true)
         }
@@ -186,7 +186,7 @@ class KioskActivity : Activity() {
     private fun askCameraPermissionIfNeeded() {
         val want = mutableListOf<String>()
         if (prefs.motionEnabled) want += Manifest.permission.CAMERA
-        if (prefs.assistButton) want += Manifest.permission.RECORD_AUDIO
+        if (prefs.assistButton || prefs.wakeWord) want += Manifest.permission.RECORD_AUDIO
         val missing = want.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
         if (missing.isNotEmpty()) requestPermissions(missing.toTypedArray(), REQ_CAMERA)
     }
@@ -249,6 +249,8 @@ class KioskActivity : Activity() {
         root.addView(corner, FrameLayout.LayoutParams(size, size, Gravity.BOTTOM or Gravity.END))
 
         if (prefs.assistButton) addAssistButton(size)
+        Assist.init(this)
+        Assist.ui = assistUi
 
         setContentView(root)
     }
@@ -319,9 +321,10 @@ class KioskActivity : Activity() {
         }
         ScreenController.touch()
         if (AppState.dimmed) { setDimmed(false); AppState.changed() }
-        val a = assist ?: Assist(this, ::onAssistState).also { assist = it }
-        a.start()
+        Assist.pushToTalk()
     }
+
+    private val assistUi: (Assist.State, String?) -> Unit = { st, text -> onAssistState(st, text) }
 
     private fun onAssistState(state: Assist.State, text: String?) {
         ScreenController.touch()
@@ -349,6 +352,8 @@ class KioskActivity : Activity() {
 
     @android.annotation.SuppressLint("SetJavaScriptEnabled")
     private fun createWebView() {
+        haUrl = prefs.haUrl
+        imageCache   // create (and trim) on the main thread
         val wv = WebView(this)
         wv.setBackgroundColor(Color.BLACK)
         wv.isFocusable = true
@@ -379,6 +384,10 @@ class KioskActivity : Activity() {
 
         wv.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = false
+
+            // Dashboard images (backgrounds etc.) from a disk cache, see ImageCache.
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
+                if (haUrl.isEmpty()) null else imageCache.intercept(request, haUrl)
 
             override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
                 setPageState("loading", url)
