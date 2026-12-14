@@ -57,6 +57,61 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("motion_enabled", true)
         set(v) = sp.edit().putBoolean("motion_enabled", v).apply()
 
+    /** When idle: true = show the clock (dimmed), false = turn the screen off. */
+    var idleClock: Boolean
+        get() = sp.getBoolean("idle_clock", true)
+        set(v) = sp.edit().putBoolean("idle_clock", v).apply()
+
+    /** Clock background: midnight / forest / plum / ember / christmas, or "auto" (christmas from
+     *  20 Dec to 6 Jan, midnight otherwise). */
+    var clockTheme: String
+        get() = sp.getString("clock_theme", "midnight")!!
+        set(v) = sp.edit().putString("clock_theme", v).apply()
+
+    /** Christmas theme only: falling snow + twinkling lights at ~8 fps. Off = static decorations. */
+    var clockSnow: Boolean
+        get() = sp.getBoolean("clock_snow", false)
+        set(v) = sp.edit().putBoolean("clock_snow", v).apply()
+
+    /** Last cards JSON from HA, so the clock has them right after a restart. */
+    var clockCardsJson: String
+        get() = sp.getString("clock_cards", "[]")!!
+        set(v) = sp.edit().putString("clock_cards", v).apply()
+
+    /** Window brightness while the clock shows, 0..255. */
+    var clockBrightness: Int
+        get() = sp.getInt("clock_brightness", 12)
+        set(v) = sp.edit().putInt("clock_brightness", v.coerceIn(0, 255)).apply()
+
+    /** Night window "HH:mm" .. "HH:mm" (may wrap midnight). Inside it, idle = screen fully off and
+     *  motion / hand wave don't wake it. Empty start = no night window. */
+    var nightStart: String
+        get() = sp.getString("night_start", "")!!
+        set(v) = sp.edit().putString("night_start", v.trim()).apply()
+    var nightEnd: String
+        get() = sp.getString("night_end", "07:00")!!
+        set(v) = sp.edit().putString("night_end", v.trim()).apply()
+
+    val isNight: Boolean
+        get() {
+            val a = minutes(nightStart) ?: return false
+            val b = minutes(nightEnd) ?: return false
+            val c = java.util.Calendar.getInstance()
+            val now = c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE)
+            return if (a <= b) now in a until b else now >= a || now < b
+        }
+
+    private fun minutes(t: String): Int? {
+        val p = t.split(":"); if (p.size != 2) return null
+        val h = p[0].toIntOrNull() ?: return null; val m = p[1].toIntOrNull() ?: return null
+        return if (h in 0..23 && m in 0..59) h * 60 + m else null
+    }
+
+    /** Wake the screen when a hand passes over the light sensor (sharp dip that recovers within ~1 s). */
+    var waveWake: Boolean
+        get() = sp.getBoolean("wave_wake", true)
+        set(v) = sp.edit().putBoolean("wave_wake", v).apply()
+
     /** 1 (least sensitive) .. 100 (most sensitive). */
     var motionSensitivity: Int
         get() = sp.getInt("motion_sens", 60)
@@ -81,10 +136,10 @@ class Prefs(context: Context) {
         get() = sp.getInt("brightness", -1)
         set(v) = sp.edit().putInt("brightness", v.coerceIn(-1, 255)).apply()
 
-    /** Page zoom in percent (50..300). Applied by scaling Gecko's display density. */
+    /** Page zoom in percent (50..300). Applied live by rewriting the page viewport scale. */
     var zoomPercent: Int
         get() = sp.getInt("zoom", 100)
-        set(v) { sp.edit().putInt("zoom", v.coerceIn(50, 300)).commit() }
+        set(v) { sp.edit().putInt("zoom", v.coerceIn(50, 300)).apply() }
 
     /** Text size in percent (50..300), independent of zoom. */
     var fontPercent: Int
@@ -95,6 +150,24 @@ class Prefs(context: Context) {
     var keepAliveMode: Int
         get() = sp.getInt("keepalive_mode", 1)
         set(v) = sp.edit().putInt("keepalive_mode", v.coerceIn(0, 2)).apply()
+
+    /** Floating mic button for HA Assist (voice commands). */
+    var assistButton: Boolean
+        get() = sp.getBoolean("assist_button", true)
+        set(v) = sp.edit().putBoolean("assist_button", v).apply()
+
+    /**
+     * Wake word: stream the mic to HA so its wake word engine (openWakeWord add-on) can listen.
+     * Off by default. Costs ~32 KB/s of LAN traffic, almost no RAM on the tablet.
+     */
+    var wakeWord: Boolean
+        get() = sp.getBoolean("wake_word", false)
+        set(v) = sp.edit().putBoolean("wake_word", v).apply()
+
+    /** Assist pipeline id; empty = HA's preferred pipeline. */
+    var assistPipeline: String
+        get() = sp.getString("assist_pipeline", "")!!.trim()
+        set(v) = sp.edit().putString("assist_pipeline", v.trim()).apply()
 
     val isConfigured: Boolean get() = haUrl.startsWith("http")
 
@@ -125,7 +198,7 @@ class Prefs(context: Context) {
     }
 
     companion object {
-        val model: String get() = Build.MODEL ?: "Fire"
-        val manufacturer: String get() = Build.MANUFACTURER ?: "Amazon"
+        val model: String get() = Build.MODEL ?: "Tablet"
+        val manufacturer: String get() = Build.MANUFACTURER ?: "Android"
     }
 }

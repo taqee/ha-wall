@@ -23,6 +23,26 @@ object AppState {
     @Volatile var cameraStatus = "off"
     @Volatile var commandChannel = "disconnected"
 
+    // Dashboard (WebView) state, reported as the "Dashboard" sensor.
+    @Volatile var pageState = "loading"          // loading / loaded / error
+    @Volatile var currentUrl = ""
+    @Volatile var rendererCrashes = 0
+    @Volatile var watchdogReloads = 0
+    @Volatile var haConnected = false
+
+    /** Ambient light in lux, null until the light sensor reports (or if there is none). */
+    @Volatile var lux: Float? = null
+
+    /** True while the idle clock covers the dashboard. */
+    @Volatile var clockShown = false
+    /** Extra line under the clock, set by HA (command_clock_text), e.g. the weather. */
+    @Volatile var clockText = ""
+    /** Cards on the clock screen, from HA (command_clock_cards); persisted in Prefs. */
+    @Volatile var clockCards: List<ClockView.Card> = emptyList()
+
+    /** Wall-clock time this app process started. */
+    val appStartedAt = System.currentTimeMillis()
+
     /** Called when something changed that HA should see right away. */
     @Volatile var onChange: (() -> Unit)? = null
     fun changed() = onChange?.invoke()
@@ -74,6 +94,7 @@ object ScreenController {
             val kiosk = KioskActivity.current
             if (kiosk != null) {
                 kiosk.setDimmed(false)
+                kiosk.hideClock()
             }
             try {
                 app.startActivity(

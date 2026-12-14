@@ -42,6 +42,16 @@ class SettingsActivity : Activity() {
     private lateinit var sens: EditText
     private lateinit var offAfter: EditText
     private lateinit var status: TextView
+    private lateinit var assistOn: CheckBox
+    private lateinit var pipeline: EditText
+    private lateinit var wakeOn2: CheckBox
+    private lateinit var waveOn: CheckBox
+    private lateinit var clockOn: CheckBox
+    private lateinit var clockBri: EditText
+    private lateinit var themeSel: android.widget.Spinner
+    private lateinit var snowOn: CheckBox
+    private lateinit var nightFrom: EditText
+    private lateinit var nightTo: EditText
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -74,7 +84,7 @@ class SettingsActivity : Activity() {
         label("Device name in Home Assistant")
         name = field("Wall Tablet", prefs.deviceName)
 
-        label("Zoom % (100 = normal, 130 = bigger cards, less empty space)")
+        label("Zoom % (100 = normal, 130 = bigger cards, less empty space — no restart)")
         zoom = field("100", prefs.zoomPercent.toString(), InputType.TYPE_CLASS_NUMBER)
 
         label("Font size % (100 = normal, text only — no restart)")
@@ -99,17 +109,56 @@ class SettingsActivity : Activity() {
         keepOn = CheckBox(this).apply { text = "Keep screen on"; isChecked = prefs.keepScreenOn }
         col.addView(keepOn)
 
+        col.addView(TextView(this).apply { text = "Voice (Assist)"; textSize = 18f; setPadding(0, pad * 2, 0, 0) })
+        assistOn = CheckBox(this).apply { text = "Mic button (bottom-left) → Home Assistant Assist"; isChecked = prefs.assistButton }
+        col.addView(assistOn)
+        wakeOn2 = CheckBox(this).apply {
+            text = "Wake word (HA listens via openWakeWord add-on; needs a pipeline with a wake word)"
+            isChecked = prefs.wakeWord
+        }
+        col.addView(wakeOn2)
+        label("Assist pipeline id (optional, empty = preferred)")
+        pipeline = field("", prefs.assistPipeline)
+
         col.addView(TextView(this).apply { text = "Motion & screen"; textSize = 18f; setPadding(0, pad * 2, 0, 0) })
         motionOn = CheckBox(this).apply { text = "Camera motion detection"; isChecked = prefs.motionEnabled }
         col.addView(motionOn)
         wakeOn = CheckBox(this).apply { text = "Wake screen on motion"; isChecked = prefs.wakeOnMotion }
         col.addView(wakeOn)
+        waveOn = CheckBox(this).apply {
+            text = "Wake screen with a hand wave over the light sensor"
+            isChecked = prefs.waveWake
+        }
+        col.addView(waveOn)
 
         label("Motion sensitivity 1–100")
         sens = field("60", prefs.motionSensitivity.toString(), InputType.TYPE_CLASS_NUMBER)
 
         label("Screen off after N seconds without motion/touch (0 = never)")
         offAfter = field("120", prefs.screenOffSeconds.toString(), InputType.TYPE_CLASS_NUMBER)
+
+        clockOn = CheckBox(this).apply {
+            text = "When idle show a clock (otherwise turn the screen off)"
+            isChecked = prefs.idleClock
+        }
+        col.addView(clockOn)
+        label("Clock background")
+        themeSel = android.widget.Spinner(this).apply {
+            adapter = android.widget.ArrayAdapter(this@SettingsActivity, android.R.layout.simple_spinner_dropdown_item, THEMES)
+            setSelection(THEMES.indexOf(prefs.clockTheme).coerceAtLeast(0))
+        }
+        col.addView(themeSel)
+        snowOn = CheckBox(this).apply {
+            text = "Christmas: falling snow + twinkling lights (uses a little CPU while the clock shows)"
+            isChecked = prefs.clockSnow
+        }
+        col.addView(snowOn)
+        label("Clock brightness 0–255")
+        clockBri = field("12", prefs.clockBrightness.toString(), InputType.TYPE_CLASS_NUMBER)
+        label("Night: screen fully off from (HH:mm, empty = never) — e.g. 22:00 on the bedroom tablet")
+        nightFrom = field("22:00", prefs.nightStart)
+        label("Night ends at (HH:mm)")
+        nightTo = field("07:00", prefs.nightEnd)
 
         fullOff = CheckBox(this).apply {
             text = "Real screen-off (Device Admin) — otherwise dim to black"
@@ -141,6 +190,13 @@ class SettingsActivity : Activity() {
         col.addView(Button(this).apply {
             text = "Re-register device in HA"
             setOnClickListener { prefs.clearRegistration(); test() }
+        })
+        col.addView(Button(this).apply {
+            text = if (isDefaultHome()) "Home app: HA Wall ✓ (opens by itself after boot)" else "Set HA Wall as the Home app (auto-start on boot)"
+            setOnClickListener {
+                runCatching { startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }
+                    .onFailure { status.text = "adb shell cmd package set-home-activity com.taqi.hawall/.KioskActivity" }
+            }
         })
         col.addView(Button(this).apply {
             text = "Android settings"
@@ -181,15 +237,23 @@ class SettingsActivity : Activity() {
         prefs.keepScreenOn = keepOn.isChecked
         prefs.keepAliveMode = keepAliveSel.selectedItemPosition
         prefs.fontPercent = font.text.toString().toIntOrNull() ?: 100
-        runCatching { applyFontSize(this) }
-        val oldZoom = prefs.zoomPercent
         prefs.zoomPercent = zoom.text.toString().toIntOrNull() ?: 100
-        if (open && prefs.zoomPercent != oldZoom) {
-            restartApp(this)   // new zoom needs a fresh Gecko runtime
-            return
-        }
+        runCatching { applyZoomAndFont(this) }   // live, no restart
+        prefs.assistButton = assistOn.isChecked
+        prefs.assistPipeline = pipeline.text.toString()
+        prefs.wakeWord = wakeOn2.isChecked
+        if ((prefs.assistButton || prefs.wakeWord) &&
+            checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 8)
         prefs.motionEnabled = motionOn.isChecked
         prefs.wakeOnMotion = wakeOn.isChecked
+        prefs.waveWake = waveOn.isChecked
+        prefs.idleClock = clockOn.isChecked
+        prefs.clockTheme = THEMES[themeSel.selectedItemPosition]
+        prefs.clockSnow = snowOn.isChecked
+        prefs.clockBrightness = clockBri.text.toString().toIntOrNull() ?: 12
+        prefs.nightStart = nightFrom.text.toString()
+        prefs.nightEnd = nightTo.text.toString().ifBlank { "07:00" }
         prefs.fullScreenOff = fullOff.isChecked
         prefs.motionSensitivity = sens.text.toString().toIntOrNull() ?: 60
         prefs.screenOffSeconds = offAfter.text.toString().toIntOrNull() ?: 120
@@ -247,6 +311,12 @@ class SettingsActivity : Activity() {
         }
     }
 
+    private fun isDefaultHome(): Boolean {
+        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        return packageManager.resolveActivity(home, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)
+            ?.activityInfo?.packageName == packageName
+    }
+
     private fun askIgnoreBatteryOptimisation() {
         if (Build.VERSION.SDK_INT < 23) { status.text = "Not needed on this Android version"; return }
         val pm = getSystemService(POWER_SERVICE) as PowerManager
@@ -257,8 +327,11 @@ class SettingsActivity : Activity() {
             startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
                 .setData(Uri.parse("package:$packageName")))
         } catch (_: Exception) {
-            status.text = "Fire OS blocked the dialog — use the adb command from the README"
+            status.text = "The system blocked the dialog — use the adb command from the README"
         }
     }
-}
 
+    companion object {
+        private val THEMES = listOf("midnight", "forest", "plum", "ember", "christmas", "auto")
+    }
+}

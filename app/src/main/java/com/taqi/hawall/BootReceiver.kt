@@ -7,8 +7,8 @@ import android.util.Log
 
 /**
  * Starts the sensor service and the dashboard after boot or after an app update.
- * On Android 10+ (Fire OS 8) bringing the activity up from the background needs
- * SYSTEM_ALERT_WINDOW granted via adb, or the app set as the home launcher.
+ * On Android 10+ bringing the activity up from the background needs
+ * SYSTEM_ALERT_WINDOW granted via adb, or the app set as the home launcher (recommended).
  */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {

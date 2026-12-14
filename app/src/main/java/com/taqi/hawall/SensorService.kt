@@ -46,6 +46,7 @@ class SensorService : Service() {
     @Volatile private var failures = 0
     private var motion: MotionDetector? = null
     private var commands: CommandChannel? = null
+    private var light: LightMonitor? = null
     private lateinit var keepAlive: WifiKeepAlive
 
     /** Starts/stops the Wi-Fi keep-alive according to the setting and screen state. */
@@ -75,10 +76,15 @@ class SensorService : Service() {
                 scheduleSend(0)
             }
             val timeout = prefs.screenOffSeconds
-            if (timeout > 0 && ScreenController.isScreenOn(this@SensorService) &&
-                now - ScreenController.lastActivityAt > timeout * 1000L
-            ) {
-                ScreenController.off(this@SensorService)
+            val idle = timeout > 0 && now - ScreenController.lastActivityAt > timeout * 1000L
+            if (idle && ScreenController.isScreenOn(this@SensorService)) {
+                val kiosk = KioskActivity.current
+                when {
+                    // Night window (e.g. bedroom after 22:00): fully off, even from the clock.
+                    prefs.isNight -> { kiosk?.hideClock(); ScreenController.off(this@SensorService) }
+                    prefs.idleClock && kiosk != null -> if (!AppState.clockShown) kiosk.showClock()
+                    else -> ScreenController.off(this@SensorService)
+                }
             }
             main.postDelayed(this, 2_000)
         }
@@ -134,10 +140,29 @@ class SensorService : Service() {
             motion = MotionDetector(this, { prefs.motionSensitivity }, ::onMotion).also { it.start() }
         }
         commands = CommandChannel(this, ::onCommand).also { it.start() }
+        AppState.clockCards = ClockView.parseCards(prefs.clockCardsJson)
+        Assist.init(this)
+        Assist.onWake = { ScreenController.wake(this) }
+        Assist.setWake(prefs.wakeWord && hasMic())
+        light = LightMonitor(
+            this,
+            waveEnabled = { prefs.waveWake },
+            screenOff = { !prefs.isNight && (!ScreenController.isScreenOn(this) || AppState.clockShown) },
+            onWave = { main.post { onWave() } },
+            onSignificantChange = { main.post { scheduleSend(500) } },
+        ).also { it.start() }
 
         io.execute { runCatching { client.updateRegistration() } }
         main.post(heartbeat)
         main.postDelayed(idleLoop, 2_000)
+    }
+
+    /** Hand waved over the light sensor while the screen was off. */
+    private fun onWave() {
+        Log.i(TAG, "Hand wave → wake")
+        ScreenController.touch()
+        updateKeepAlive(forceOn = true)
+        ScreenController.wake(this)
     }
 
     /** Camera thread → main. */
@@ -149,7 +174,9 @@ class SensorService : Service() {
             ScreenController.touch()
             // Wake the radio right away so it's awake by the time the user touches the screen.
             updateKeepAlive(forceOn = true)
-            if (prefs.wakeOnMotion && !ScreenController.isScreenOn(this)) ScreenController.wake(this)
+            if (prefs.wakeOnMotion && !prefs.isNight &&
+                (!ScreenController.isScreenOn(this) || AppState.clockShown)
+            ) ScreenController.wake(this)
             if (!wasMotion) scheduleSend(0)
         }
     }
@@ -159,6 +186,9 @@ class SensorService : Service() {
      *   command_screen_on | command_screen_off | command_reload
      *   command_brightness  (data.level 0-255, or -1 for system)
      *   command_url         (data.url, e.g. /lovelace/cameras)
+     *   command_reboot      (root)
+     *   command_update      (root; data.url optional, default <HA>/local/ha-wall.apk)
+     *   command_assist      (start listening for a voice command)
      * Anything else: wakes the screen and shows the message as a toast.
      */
     private fun onCommand(message: String, data: JSONObject?) {
@@ -175,16 +205,59 @@ class SensorService : Service() {
             "command_zoom" -> {
                 // data.level = percent, e.g. 130
                 val level = data?.let { it.optInt("level", it.optInt("command", 100)) } ?: 100
-                if (level != prefs.zoomPercent) {
-                    prefs.zoomPercent = level
-                    restartApp(this)
-                }
+                prefs.zoomPercent = level
+                runCatching { applyZoomAndFont(this) }
             }
             "command_font" -> {
                 // data.level = percent, e.g. 120
                 val level = data?.let { it.optInt("level", it.optInt("command", 100)) } ?: 100
                 prefs.fontPercent = level
-                runCatching { applyFontSize(this) }
+                runCatching { applyZoomAndFont(this) }
+            }
+            "command_assist" -> {
+                ScreenController.wake(this)
+                main.postDelayed({ KioskActivity.current?.startAssist() ?: Assist.pushToTalk() }, 500)
+            }
+            "command_clock_text" -> {
+                // data.text, e.g. "22° غائم" from a weather automation. Empty clears it.
+                AppState.clockText = data?.optString("text").orEmpty()
+                KioskActivity.current?.refreshClock()
+            }
+            "command_setting" -> {
+                // data: any of the keys below, e.g. {screen_off_seconds: 300, clock_theme: plum}
+                data?.let { applySettings(it) }
+            }
+            "command_clock_cards" -> {
+                // data.cards = [{title, value, unit, extra, sub, icon}], icon e.g. "weather:rainy", "home", "bulb"
+                val json = data?.optJSONArray("cards")?.toString() ?: "[]"
+                prefs.clockCardsJson = json
+                AppState.clockCards = ClockView.parseCards(json)
+                KioskActivity.current?.refreshClock()
+            }
+            "command_clock_theme" -> {
+                prefs.clockTheme = data?.optString("theme")?.ifBlank { null } ?: "midnight"
+                if (data?.has("snow") == true) prefs.clockSnow = data.optBoolean("snow")
+                KioskActivity.current?.refreshClock()
+            }
+            "command_clock" -> {
+                // data.mode: "clock" (idle shows the clock) or "off" (idle turns the screen off)
+                prefs.idleClock = data?.optString("mode") != "off"
+            }
+            "command_night" -> {
+                // data.start / data.end "HH:mm"; start "" turns the night window off
+                data?.let {
+                    if (it.has("start")) prefs.nightStart = it.optString("start")
+                    if (it.has("end")) prefs.nightEnd = it.optString("end")
+                }
+            }
+            "command_reboot" -> io.execute {
+                if (!Root.run("svc power reboot || reboot")) toast("Reboot needs root (su)")
+            }
+            "command_update" -> {
+                // data.url optional; default <HA>/local/ha-wall.apk
+                val url = data?.optString("url").orEmpty()
+                toast("Updating HA Wall…")
+                io.execute { val r = Updater.update(this, url); Log.i(TAG, r); toast(r) }
             }
             "command_url" -> {
                 val url = data?.optString("url").orEmpty()
@@ -202,8 +275,58 @@ class SensorService : Service() {
         }
     }
 
+    /** command_setting: changes app settings from HA, live. Unknown keys are ignored. */
+    private fun applySettings(d: JSONObject) {
+        fun has(k: String) = d.has(k) && !d.isNull(k)
+        if (has("brightness")) prefs.brightness = d.optInt("brightness", -1)
+        if (has("screen_off_seconds")) prefs.screenOffSeconds = d.optInt("screen_off_seconds")
+        if (has("idle_clock")) prefs.idleClock = d.optBoolean("idle_clock")
+        if (has("clock_theme")) prefs.clockTheme = d.optString("clock_theme")
+        if (has("clock_snow")) prefs.clockSnow = d.optBoolean("clock_snow")
+        if (has("clock_brightness")) prefs.clockBrightness = d.optInt("clock_brightness")
+        if (has("night_start")) prefs.nightStart = d.optString("night_start")
+        if (has("night_end")) prefs.nightEnd = d.optString("night_end")
+        if (has("keepalive_mode")) prefs.keepAliveMode = when (val v = d.optString("keepalive_mode")) {
+            "off" -> 0; "screen_on" -> 1; "always" -> 2; else -> v.toIntOrNull() ?: prefs.keepAliveMode
+        }
+        if (has("wake_on_motion")) prefs.wakeOnMotion = d.optBoolean("wake_on_motion")
+        if (has("wave_wake")) prefs.waveWake = d.optBoolean("wave_wake")
+        if (has("full_screen_off")) prefs.fullScreenOff = d.optBoolean("full_screen_off")
+        if (has("motion_sensitivity")) prefs.motionSensitivity = d.optInt("motion_sensitivity")
+        if (has("reload_hours")) prefs.reloadHours = d.optInt("reload_hours")
+        if (has("heartbeat_minutes")) prefs.heartbeatMinutes = d.optInt("heartbeat_minutes")
+        if (has("zoom")) prefs.zoomPercent = d.optInt("zoom")
+        if (has("font")) prefs.fontPercent = d.optInt("font")
+        if (has("keep_screen_on")) prefs.keepScreenOn = d.optBoolean("keep_screen_on")
+        if (has("motion_enabled")) {
+            prefs.motionEnabled = d.optBoolean("motion_enabled")
+            if (prefs.motionEnabled && motion == null) {
+                runCatching { startInForeground() }   // add the camera foreground type
+                motion = MotionDetector(this, { prefs.motionSensitivity }, ::onMotion).also { it.start() }
+            } else if (!prefs.motionEnabled) { motion?.stop(); motion = null }
+        }
+        if (has("wake_word")) { prefs.wakeWord = d.optBoolean("wake_word"); runCatching { startInForeground() }; Assist.setWake(prefs.wakeWord && hasMic()) }
+
+        // Apply what can be applied live.
+        updateKeepAlive()
+        if (has("heartbeat_minutes")) { main.removeCallbacks(heartbeat); main.post(heartbeat) }
+        KioskActivity.current?.let { k ->
+            k.applyBrightness(); k.applyZoomAndFont(); k.refreshClock(); k.applySettings()
+        }
+        scheduleSend(500)   // Settings sensor shows the new values
+    }
+
+    private fun hasMic() =
+        checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    private fun toast(text: String) = main.post { Toast.makeText(this, text, Toast.LENGTH_LONG).show() }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_PUSH_NOW) scheduleSend(0)
+        // Re-assert foreground types: a start from the visible kiosk grants camera/mic "while in use",
+        // which a start from BOOT_COMPLETED alone doesn't.
+        runCatching { startInForeground() }
+        if (prefs.wakeWord && hasMic()) Assist.setWake(true)
         return START_STICKY
     }
 
@@ -216,6 +339,9 @@ class SensorService : Service() {
         motion?.stop(); motion = null
         if (::keepAlive.isInitialized) keepAlive.stop()
         commands?.stop(); commands = null
+        light?.stop(); light = null
+        Assist.setWake(false)
+        Assist.onWake = null
         AppState.onChange = null
         netCallback?.let { cb ->
             runCatching { (getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager).unregisterNetworkCallback(cb) }
@@ -307,6 +433,7 @@ class SensorService : Service() {
             if (prefs.motionEnabled &&
                 checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED
             ) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
+            if (Build.VERSION.SDK_INT >= 30 && prefs.wakeWord && hasMic()) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
             startForeground(NOTIF_ID, n, type)
         } else {
             startForeground(NOTIF_ID, n)
