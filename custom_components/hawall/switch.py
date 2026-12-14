@@ -9,7 +9,16 @@ from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import CONF_RELAY, DEFAULTS, FEAT_BRIGHTNESS, FEAT_CHARGING, FEAT_CLOCK_CARDS, FEAT_OFFLINE
+from .const import (
+    CONF_DOORBELL_SENSOR,
+    CONF_RELAY,
+    DEFAULTS,
+    FEAT_BRIGHTNESS,
+    FEAT_CHARGING,
+    FEAT_CLOCK_CARDS,
+    FEAT_DOORBELL,
+    FEAT_OFFLINE,
+)
 from .entity import HaWallEntity, SettingEntity
 
 SETTING_SWITCHES = {
@@ -30,6 +39,8 @@ async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddC
     feats = [FEAT_BRIGHTNESS, FEAT_CLOCK_CARDS, FEAT_OFFLINE]
     if entry.options.get(CONF_RELAY):
         feats.insert(0, FEAT_CHARGING)
+    if entry.options.get(CONF_DOORBELL_SENSOR):
+        feats.append(FEAT_DOORBELL)
     ents += [FeatureSwitch(entry, f) for f in feats]
     async_add_entities(ents)
 

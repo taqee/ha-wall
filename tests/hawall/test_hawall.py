@@ -167,3 +167,36 @@ async def test_update_from_github(hass, tablet, tmp_path, aioclient_mock):
     calls = aioclient_mock.mock_calls
     assert calls[0][3]["Authorization"] == "Bearer tok"
     assert "Authorization" not in (calls[-1][3] or {})
+
+
+async def test_doorbell(hass, tablet):
+    dev, fake = tablet
+    reg = er.async_get(hass)
+    reg.async_get_or_create("sensor", "mobile_app", f"{WH}_dashboard", suggested_object_id="kitchen_dashboard", device_id=dev.id)
+    url = "http://ha:8123/lovelace/0"
+    hass.states.async_set("sensor.kitchen_dashboard", "ok", {"url": url})
+    hass.states.async_set("binary_sensor.door_visitor", "off")
+    entry = await _setup(hass, dev, doorbell=True, doorbell_sensor="binary_sensor.door_visitor",
+                         doorbell_camera="camera.door_fluent", doorbell_seconds=60)
+    assert hass.states.get("switch.wall_tablet_doorbell_camera").state == "on"
+    hass.states.async_set("binary_sensor.door_visitor", "on")
+    await hass.async_block_till_done()
+    target = url + "?more-info-entity-id=camera.door_fluent"
+    assert fake.sent[-1] == ("command_url", {"target": [WH], "data": {"url": target}})
+    hass.states.async_set("sensor.kitchen_dashboard", "ok", {"url": target})
+    n = len(fake.sent)
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
+    await hass.async_block_till_done()
+    assert fake.sent[-1] == ("command_url", {"target": [WH], "data": {"url": url}})
+
+    # second ring, but someone touched and went to another page -> no return
+    hass.states.async_set("binary_sensor.door_visitor", "off")
+    hass.states.async_set("sensor.kitchen_dashboard", "ok", {"url": url})
+    hass.states.async_set("binary_sensor.door_visitor", "on")
+    await hass.async_block_till_done()
+    hass.states.async_set("sensor.kitchen_dashboard", "ok", {"url": "http://ha:8123/lovelace/lights"})
+    n = len(fake.sent)
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=200))
+    await hass.async_block_till_done()
+    assert len(fake.sent) == n
+    assert await hass.config_entries.async_unload(entry.entry_id)

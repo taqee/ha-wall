@@ -21,6 +21,10 @@ CONF_SWITCHES = "switches"
 CONF_OFFLINE_MINUTES = "offline_minutes"
 CONF_ALERT_NOTIFY = "alert_notify"
 CONF_GITHUB_TOKEN = "github_token"
+CONF_DOORBELL_SENSOR = "doorbell_sensor"
+CONF_DOORBELL_CAMERA = "doorbell_camera"
+CONF_DOORBELL_PATH = "doorbell_path"
+CONF_DOORBELL_SECONDS = "doorbell_seconds"
 
 GITHUB_REPO = "taqee/ha-wall"
 
@@ -29,13 +33,16 @@ FEAT_CHARGING = "charging_control"
 FEAT_BRIGHTNESS = "auto_brightness"
 FEAT_CLOCK_CARDS = "clock_cards"
 FEAT_OFFLINE = "offline_alert"
-FEATURES = (FEAT_CHARGING, FEAT_BRIGHTNESS, FEAT_CLOCK_CARDS, FEAT_OFFLINE)
+FEAT_DOORBELL = "doorbell"
+FEATURES = (FEAT_CHARGING, FEAT_BRIGHTNESS, FEAT_CLOCK_CARDS, FEAT_OFFLINE, FEAT_DOORBELL)
 
 DEFAULTS = {
     FEAT_CHARGING: True,
     FEAT_BRIGHTNESS: False,
     FEAT_CLOCK_CARDS: True,
     FEAT_OFFLINE: True,
+    FEAT_DOORBELL: False,
+    CONF_DOORBELL_SECONDS: 90,
     CONF_CHARGE_LOW: 20,
     CONF_CHARGE_HIGH: 80,
     CONF_MIN_BRIGHTNESS: 15,
@@ -48,6 +55,7 @@ DEFAULTS = {
 S_BATTERY = "battery_level"
 S_LIGHT = "light_level"
 S_SETTINGS = "app_settings"
+S_DASHBOARD = "dashboard"
 
 CLOCK_THEMES = ["auto", "midnight", "forest", "plum", "ember", "christmas"]
 KEEPALIVE_MODES = ["off", "screen_on", "always"]

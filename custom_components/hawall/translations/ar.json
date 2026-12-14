@@ -29,7 +29,12 @@
           "offline_alert": "تنبيه إذا التابلت وقف يبعث",
           "offline_minutes": "كم دقيقة بدون بيانات قبل التنبيه",
           "alert_notify": "تنبيه إضافي للموبايل (مثلاً notify.mobile_app_taqi_phone)",
-          "github_token": "GitHub token لتحديث التطبيق (قراءة بس، يكفي على تابلت واحد)"
+          "github_token": "GitHub token لتحديث التطبيق (قراءة بس، يكفي على تابلت واحد)",
+          "doorbell": "يطلع كاميرا الجرس لما أحد يدك",
+          "doorbell_sensor": "سنسر الجرس (مثلاً binary_sensor.door_visitor)",
+          "doorbell_camera": "كاميرا الجرس (تطلع كنافذة)",
+          "doorbell_path": "أو صفحة داشبورد تنفتح بدالها (مثلاً /lovelace/door)",
+          "doorbell_seconds": "يرجع للداشبورد بعد"
         }
       }
     },
@@ -64,7 +69,12 @@
           "offline_alert": "تنبيه إذا التابلت وقف يبعث",
           "offline_minutes": "كم دقيقة بدون بيانات قبل التنبيه",
           "alert_notify": "تنبيه إضافي للموبايل (مثلاً notify.mobile_app_taqi_phone)",
-          "github_token": "GitHub token لتحديث التطبيق (قراءة بس، يكفي على تابلت واحد)"
+          "github_token": "GitHub token لتحديث التطبيق (قراءة بس، يكفي على تابلت واحد)",
+          "doorbell": "يطلع كاميرا الجرس لما أحد يدك",
+          "doorbell_sensor": "سنسر الجرس (مثلاً binary_sensor.door_visitor)",
+          "doorbell_camera": "كاميرا الجرس (تطلع كنافذة)",
+          "doorbell_path": "أو صفحة داشبورد تنفتح بدالها (مثلاً /lovelace/door)",
+          "doorbell_seconds": "يرجع للداشبورد بعد"
         }
       }
     },
@@ -155,6 +165,9 @@
       },
       "clock_snow": {
         "name": "حركة الثلج بالساعة"
+      },
+      "doorbell": {
+        "name": "كاميرا الجرس"
       }
     },
     "time": {

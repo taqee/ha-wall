@@ -29,7 +29,12 @@
           "offline_alert": "Alert when the tablet stops reporting",
           "offline_minutes": "Minutes without data before alerting",
           "alert_notify": "Also notify (e.g. notify.mobile_app_taqi_phone)",
-          "github_token": "GitHub token for app updates (read-only, one tablet is enough)"
+          "github_token": "GitHub token for app updates (read-only, one tablet is enough)",
+          "doorbell": "Show the doorbell camera when someone rings",
+          "doorbell_sensor": "Doorbell sensor (e.g. binary_sensor.door_visitor)",
+          "doorbell_camera": "Doorbell camera (shown as a pop-up)",
+          "doorbell_path": "Or a dashboard page to open instead (e.g. /lovelace/door)",
+          "doorbell_seconds": "Return to the dashboard after"
         }
       }
     },
@@ -64,7 +69,12 @@
           "offline_alert": "Alert when the tablet stops reporting",
           "offline_minutes": "Minutes without data before alerting",
           "alert_notify": "Also notify (e.g. notify.mobile_app_taqi_phone)",
-          "github_token": "GitHub token for app updates (read-only, one tablet is enough)"
+          "github_token": "GitHub token for app updates (read-only, one tablet is enough)",
+          "doorbell": "Show the doorbell camera when someone rings",
+          "doorbell_sensor": "Doorbell sensor (e.g. binary_sensor.door_visitor)",
+          "doorbell_camera": "Doorbell camera (shown as a pop-up)",
+          "doorbell_path": "Or a dashboard page to open instead (e.g. /lovelace/door)",
+          "doorbell_seconds": "Return to the dashboard after"
         }
       }
     },
@@ -155,6 +165,9 @@
       },
       "clock_snow": {
         "name": "Clock snow animation"
+      },
+      "doorbell": {
+        "name": "Doorbell camera"
       }
     },
     "time": {
