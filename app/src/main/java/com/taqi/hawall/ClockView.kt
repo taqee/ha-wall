@@ -261,6 +261,28 @@ class ClockView(context: Context) : View(context) {
         path.close(); cv.drawPath(path, fill)
     }
 
+    private val bounds = android.graphics.Rect()
+
+    /** Vector Santa hat (drawn in a 300×200 box around the band centre), tilted a bit to the left. */
+    private fun santaHat(cv: Canvas, x: Float, y: Float, scale: Float) {
+        cv.save(); cv.translate(x, y); cv.rotate(-11.5f); cv.scale(scale, scale)
+        fill.shader = LinearGradient(-80f, -160f, 80f, 0f, c("#ff4b4b"), c("#b3161f"), Shader.TileMode.CLAMP)
+        path.reset(); path.moveTo(-88f, -10f)
+        path.cubicTo(-70f, -120f, 20f, -175f, 95f, -150f); path.cubicTo(130f, -138f, 150f, -100f, 150f, -70f)
+        path.cubicTo(120f, -110f, 80f, -110f, 60f, -90f); path.cubicTo(70f, -60f, 82f, -30f, 88f, -10f); path.close()
+        cv.drawPath(path, fill)
+        fill.shader = null
+        fill.color = Color.argb(46, 0, 0, 0)
+        path.reset(); path.moveTo(20f, -12f); path.cubicTo(50f, -60f, 60f, -90f, 60f, -90f); path.cubicTo(80f, -50f, 85f, -30f, 88f, -10f); path.close()
+        cv.drawPath(path, fill)
+        fill.color = c("#f4f6f8"); cv.drawRoundRect(-100f, -30f, 100f, 14f, 22f, 22f, fill)
+        fill.color = Color.argb(128, 180, 195, 210)
+        var i = -80f; while (i <= 80f) { cv.drawCircle(i, 0f, 7f, fill); i += 26f }
+        fill.color = Color.WHITE; cv.drawCircle(150f, -64f, 24f, fill)
+        fill.color = Color.argb(153, 180, 195, 210); cv.drawCircle(156f, -58f, 10f, fill)
+        cv.restore()
+    }
+
     private fun gift(cv: Canvas, x: Float, y: Float, w: Float, h: Float, col: Int, rib: Int) {
         fill.color = col; cv.drawRect(x, y, x + w, y + h, fill)
         fill.color = rib
@@ -284,6 +306,13 @@ class ClockView(context: Context) : View(context) {
         text.typeface = outfit; text.textSize = 300f; text.color = c("#f2f4f7"); text.letterSpacing = -0.015f
         val timeRight = if (is24) right else right - 55f
         cv.drawText(time, timeRight, 510f, text)
+        if (themeName() == "christmas") {
+            // Santa hat on the first digit
+            val first = time.substring(0, 1)
+            val x0 = timeRight - text.measureText(time)
+            text.getTextBounds(first, 0, 1, bounds)
+            santaHat(cv, x0 + text.measureText(first) * .48f, 510f + bounds.top + 12f, text.measureText(first) / 205f)
+        }
         text.letterSpacing = 0f
         if (!is24) {
             val ampm = if (Calendar.getInstance().get(Calendar.AM_PM) == Calendar.AM) "ص" else "م"
