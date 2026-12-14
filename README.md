@@ -208,7 +208,7 @@ data:
     theme: midnight
 
 # وقت الإطفاء الليلي (start فارغ يلغيه)
-service: notify.mobile_app_bedroom
+service: notify.mobile_app_wall_tablet_3
 data:
   message: command_night
   data:
@@ -289,7 +289,33 @@ action:
 ## 8) السطوع التلقائي من HA
 blueprint بـ `ha/blueprints/automation/hawall/auto_brightness.yaml` (انسخه لـ `/config/blueprints/automation/hawall/`)، والأتمتات الجاهزة للتابلتات الثلاث بـ `ha/automations/*_tablet_brightness.yaml`. يحوّل الـ lux لسطوع بمنحنى لوغاريتمي (الحد الأدنى 15 بالظلام، 255 من 400lx وفوك)، ويبعثه بـ `command_brightness`.
 
-## 9) أتمتة حماية البطارية (مقترحة)
+## 9) Watchdog والتحكم من HA
+- **Watchdog:** كل 30 ثانية التطبيق يسأل الصفحة إذا واجهة HA متصلة (`hass.connected`). إذا بقت عالكة أو مقطوعة دقيقتين، يسوي reload. وإذا الصفحة ما ترد أبداً (renderer معلّك)، يبني الـ WebView من جديد. هذا يصير ورا شاشة الساعة، فالساعة ما تنقطع ولا ترمش. صفحة تسجيل الدخول مستثناة. سنسر Dashboard بيه `ha_connected` و`watchdog_reloads`.
+- **الـ WebView يبقى محمّل دائماً**، حتى والساعة ظاهرة أو الشاشة مطفية، حتى يفتح فوراً.
+- **تنبيه إذا تابلت طفى:** `ha/automations/tablet_offline_alert.yaml` يبعث تنبيه لتلفونك وpersistent notification إذا تابلت ما بعث بيانات 15 دقيقة، ويبلغك من يرجع.
+- **تغيير الإعدادات من HA:** `command_setting` يغيّر أي إعداد بدون ما تلمس التابلت، ويتطبق فوراً. والقيم الحالية تطلع كـ attributes بسنسر **App Settings**. وأكو script بواجهة (`ha/scripts/hawall_setting.yaml`) تختار منه التابلت والإعداد والقيمة.
+```yaml
+service: notify.mobile_app_wall_tablet_2
+data:
+  message: command_setting
+  data:
+    screen_off_seconds: 300
+    clock_theme: plum
+    keepalive_mode: "off"      # off / screen_on / always
+```
+المفاتيح: `brightness`, `screen_off_seconds`, `idle_clock`, `clock_theme`, `clock_brightness`, `night_start`, `night_end`, `keepalive_mode`, `motion_enabled`, `motion_sensitivity`, `wake_on_motion`, `wave_wake`, `full_screen_off`, `wake_word`, `reload_hours`, `heartbeat_minutes`, `zoom`, `font`, `keep_screen_on`.
+
+### أسماء التابلتات بـ HA
+التابلتات الثلاث مسجّلة باسم الجهاز "Wall Tablet"، فخدمات الـ notify صارت:
+| التابلت | notify | السنسرات |
+|---|---|---|
+| المطبخ | `notify.mobile_app_wall_tablet` | `sensor.kitchen_*` |
+| الصالة | `notify.mobile_app_wall_tablet_2` | `sensor.hall_*` |
+| غرفة النوم | `notify.mobile_app_wall_tablet_3` | `sensor.bedroom_*` |
+> الربط مأخوذ من كيانات الـ notify بكل جهاز (`notify.wall_tablet`, `_2`, `_3`). جرّب أمر واحد على كل تابلت حتى تتأكد.
+> السنسرات الجديدة (Light Level وغيرها) راح تطلع بأسماء مثل `sensor.wall_tablet_light_level_2`. غيّر الـ entity id لـ `sensor.hall_light_level` وهكذا، مثل ما سويت للبطارية، حتى أتمتات السطوع تشتغل.
+
+## 10) أتمتة حماية البطارية (مقترحة)
 التابلت المعلّق ومربوط شحن 24 ساعة، البطارية مالته تنفخ. ركّب له سوكت ذكي وخلي HA يشحنه بين 20 و80٪:
 
 ```yaml

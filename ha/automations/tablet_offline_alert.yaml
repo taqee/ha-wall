@@ -1,0 +1,42 @@
+alias: Tablet offline alert
+description: >-
+  ينبهك إذا أي تابلت وقف يبعث بيانات 15 دقيقة (الـ heartbeat كل 5 دقايق).
+  سنسرات Mobile App ما تصير unavailable لما الجهاز يطفى، فنعتمد last_reported.
+  ويبلغك من يرجع.
+mode: parallel
+triggers:
+  - trigger: template
+    id: hall
+    value_template: "{{ (now() - states.sensor.hall_battery_level.last_reported).total_seconds() > 900 }}"
+  - trigger: template
+    id: kitchen
+    value_template: "{{ (now() - states.sensor.kitchen_battery_level.last_reported).total_seconds() > 900 }}"
+  - trigger: template
+    id: bedroom
+    value_template: "{{ (now() - states.sensor.bedroom_battery_level.last_reported).total_seconds() > 900 }}"
+actions:
+  - variables:
+      names: { hall: تابلت الصالة, kitchen: تابلت المطبخ, bedroom: تابلت غرفة النوم }
+      who: "{{ names[trigger.id] }}"
+  - action: persistent_notification.create
+    data:
+      notification_id: "tablet_offline_{{ trigger.id }}"
+      title: "{{ who }} طافي"
+      message: "ما بعث بيانات من 15 دقيقة. شيك على الكهرباء أو الواي فاي."
+  - action: notify.mobile_app_taqi_phone
+    continue_on_error: true
+    data:
+      title: "{{ who }} طافي"
+      message: "ما بعث بيانات من 15 دقيقة."
+  # Wait until it reports again, then clear the alert.
+  - wait_template: >-
+      {{ (now() - states['sensor.' ~ trigger.id ~ '_battery_level'].last_reported).total_seconds() < 600 }}
+    timeout: "24:00:00"
+    continue_on_timeout: false
+  - action: persistent_notification.dismiss
+    data:
+      notification_id: "tablet_offline_{{ trigger.id }}"
+  - action: notify.mobile_app_taqi_phone
+    continue_on_error: true
+    data:
+      message: "{{ who }} رجع يشتغل ✅"

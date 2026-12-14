@@ -50,9 +50,9 @@ actions:
         icon: bulb
   - repeat:
       for_each:
-        - { notify: mobile_app_hall, room: hall, name: الصالة }
-        - { notify: mobile_app_kitchen, room: kitchen, name: المطبخ }
-        - { notify: mobile_app_bedroom, room: bedroom, name: غرفة النوم }
+        - { notify: mobile_app_wall_tablet_2, room: hall, name: الصالة }
+        - { notify: mobile_app_wall_tablet, room: kitchen, name: المطبخ }
+        - { notify: mobile_app_wall_tablet_3, room: bedroom, name: غرفة النوم }
       sequence:
         - action: "notify.{{ repeat.item.notify }}"
           continue_on_error: true

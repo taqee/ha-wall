@@ -168,7 +168,9 @@ object DeviceSensors {
             },
             attributes = JSONObject()
                 .put("url", AppState.currentUrl)
-                .put("renderer_crashes", AppState.rendererCrashes),
+                .put("renderer_crashes", AppState.rendererCrashes)
+                .put("watchdog_reloads", AppState.watchdogReloads)
+                .put("ha_connected", AppState.haConnected),
         )
 
         // Ambient light, only if the tablet has the sensor.
@@ -207,6 +209,34 @@ object DeviceSensors {
                 entityCategory = "diagnostic", attributes = attrs,
             )
         }
+
+        // Current app settings, so HA shows (and automations can read) what command_setting changed.
+        val pr = Prefs(context)
+        list += Sensor(
+            uniqueId = "app_settings", name = "App Settings", type = "sensor",
+            state = if (pr.idleClock) "clock" else "screen_off", icon = "mdi:cog",
+            entityCategory = "diagnostic",
+            attributes = JSONObject()
+                .put("brightness", pr.brightness)
+                .put("screen_off_seconds", pr.screenOffSeconds)
+                .put("idle_clock", pr.idleClock)
+                .put("clock_theme", pr.clockTheme)
+                .put("clock_brightness", pr.clockBrightness)
+                .put("night_start", pr.nightStart)
+                .put("night_end", pr.nightEnd)
+                .put("keepalive_mode", listOf("off", "screen_on", "always")[pr.keepAliveMode])
+                .put("motion_enabled", pr.motionEnabled)
+                .put("motion_sensitivity", pr.motionSensitivity)
+                .put("wake_on_motion", pr.wakeOnMotion)
+                .put("wave_wake", pr.waveWake)
+                .put("full_screen_off", pr.fullScreenOff)
+                .put("wake_word", pr.wakeWord)
+                .put("reload_hours", pr.reloadHours)
+                .put("heartbeat_minutes", pr.heartbeatMinutes)
+                .put("zoom", pr.zoomPercent)
+                .put("font", pr.fontPercent)
+                .put("keep_screen_on", pr.keepScreenOn),
+        )
 
         // When the tablet booted and when the app (re)started: handy to spot crashes/reboots.
         list += Sensor(

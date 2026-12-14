@@ -88,6 +88,7 @@ class KioskActivity : Activity() {
         load(prefs.startUrl)
         watchNetwork()
         schedulePeriodicReload()
+        main.postDelayed(watchdog, WATCHDOG_MS)
         SensorService.start(this, pushNow = true)
     }
 
@@ -159,6 +160,12 @@ class KioskActivity : Activity() {
     }
 
     fun refreshClock() { clock?.invalidate() }
+
+    /** After command_setting: window flags and the periodic reload follow the new values. */
+    fun applySettings() {
+        applyWindowFlags()
+        schedulePeriodicReload()
+    }
 
     fun applyBrightness() {
         val lp = window.attributes
@@ -542,6 +549,55 @@ class KioskActivity : Activity() {
         load(prefs.startUrl)
     }
 
+    // ---------------------------------------------------------------- watchdog
+
+    private var badSince = 0L          // when the page first looked stuck/disconnected, 0 = fine
+    private var probePending = false
+    private var probeSentAt = 0L
+
+    /**
+     * Every 30 s asks the page whether HA's frontend is connected (hass.connected). If the page has been
+     * stuck loading, disconnected or unresponsive for 2 minutes, reloads it. The clock (if showing) sits
+     * above the WebView, so this happens silently behind it. A JS call that never returns = hung renderer
+     * → the WebView is rebuilt.
+     */
+    private val watchdog = object : Runnable {
+        override fun run() {
+            main.postDelayed(this, WATCHDOG_MS)
+            val wv = webView ?: return
+            val now = SystemClock.elapsedRealtime()
+            if (probePending) {
+                if (now - probeSentAt > 20_000) {
+                    Log.w(TAG, "Watchdog: page unresponsive, rebuilding WebView")
+                    probePending = false
+                    watchdogFired("unresponsive", rebuild = true)
+                }
+                return
+            }
+            probePending = true
+            probeSentAt = now
+            wv.evaluateJavascript(PROBE_JS) { r ->
+                probePending = false
+                val state = r?.trim('"') ?: "err"
+                // The HA login page has no <home-assistant>: never reload under someone typing a password.
+                val ok = state == "ok" || AppState.currentUrl.contains("/auth/")
+                AppState.haConnected = ok
+                if (ok || inError) { badSince = 0L; return@evaluateJavascript }   // inError: retry loop handles it
+                val t = SystemClock.elapsedRealtime()
+                if (badSince == 0L) badSince = t
+                if (t - badSince >= STUCK_MS) watchdogFired(state, rebuild = false)
+            }
+        }
+    }
+
+    private fun watchdogFired(reason: String, rebuild: Boolean) {
+        Log.w(TAG, "Watchdog reload ($reason)")
+        badSince = 0L
+        AppState.watchdogReloads++
+        AppState.changed()
+        if (rebuild) rebuildWebView() else load(prefs.startUrl)
+    }
+
     private fun schedulePeriodicReload() {
         main.removeCallbacks(periodicReload)
         val h = prefs.reloadHours
@@ -572,6 +628,11 @@ class KioskActivity : Activity() {
         private const val INITIAL_RETRY_MS = 5_000L
         private const val MAX_RETRY_MS = 60_000L
         private const val REQ_CAMERA = 7
+        private const val WATCHDOG_MS = 30_000L
+        private const val STUCK_MS = 120_000L
+        /** "ok" = HA frontend connected; "disc" = loaded but websocket down; "nohass" = HA app not up. */
+        private const val PROBE_JS = "(function(){try{var h=document.querySelector('home-assistant');" +
+            "if(!h||!h.hass)return 'nohass';return h.hass.connected?'ok':'disc';}catch(e){return 'err';}})()"
         private val MIC_IDLE = Color.argb(200, 3, 169, 244)       // HA blue
         private val MIC_LISTENING = Color.argb(230, 229, 57, 53)  // red while the mic is open
         private val MIC_BUSY = Color.argb(200, 120, 120, 120)

@@ -4,7 +4,7 @@ use_blueprint:
   path: hawall/auto_brightness.yaml
   input:
     light_sensor: sensor.hall_light_level
-    notify_service: notify.mobile_app_hall
+    notify_service: notify.mobile_app_wall_tablet_2
     min_brightness: 15
     max_brightness: 255
     max_lux: 400

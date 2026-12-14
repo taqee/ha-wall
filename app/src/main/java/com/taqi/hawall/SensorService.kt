@@ -223,6 +223,10 @@ class SensorService : Service() {
                 AppState.clockText = data?.optString("text").orEmpty()
                 KioskActivity.current?.refreshClock()
             }
+            "command_setting" -> {
+                // data: any of the keys below, e.g. {screen_off_seconds: 300, clock_theme: plum}
+                data?.let { applySettings(it) }
+            }
             "command_clock_cards" -> {
                 // data.cards = [{title, value, unit, extra, sub, icon}], icon e.g. "weather:rainy", "home", "bulb"
                 val json = data?.optJSONArray("cards")?.toString() ?: "[]"
@@ -268,6 +272,46 @@ class SensorService : Service() {
                 if (text.isNotBlank()) Toast.makeText(this, text, Toast.LENGTH_LONG).show()
             }
         }
+    }
+
+    /** command_setting: changes app settings from HA, live. Unknown keys are ignored. */
+    private fun applySettings(d: JSONObject) {
+        fun has(k: String) = d.has(k) && !d.isNull(k)
+        if (has("brightness")) prefs.brightness = d.optInt("brightness", -1)
+        if (has("screen_off_seconds")) prefs.screenOffSeconds = d.optInt("screen_off_seconds")
+        if (has("idle_clock")) prefs.idleClock = d.optBoolean("idle_clock")
+        if (has("clock_theme")) prefs.clockTheme = d.optString("clock_theme")
+        if (has("clock_brightness")) prefs.clockBrightness = d.optInt("clock_brightness")
+        if (has("night_start")) prefs.nightStart = d.optString("night_start")
+        if (has("night_end")) prefs.nightEnd = d.optString("night_end")
+        if (has("keepalive_mode")) prefs.keepAliveMode = when (val v = d.optString("keepalive_mode")) {
+            "off" -> 0; "screen_on" -> 1; "always" -> 2; else -> v.toIntOrNull() ?: prefs.keepAliveMode
+        }
+        if (has("wake_on_motion")) prefs.wakeOnMotion = d.optBoolean("wake_on_motion")
+        if (has("wave_wake")) prefs.waveWake = d.optBoolean("wave_wake")
+        if (has("full_screen_off")) prefs.fullScreenOff = d.optBoolean("full_screen_off")
+        if (has("motion_sensitivity")) prefs.motionSensitivity = d.optInt("motion_sensitivity")
+        if (has("reload_hours")) prefs.reloadHours = d.optInt("reload_hours")
+        if (has("heartbeat_minutes")) prefs.heartbeatMinutes = d.optInt("heartbeat_minutes")
+        if (has("zoom")) prefs.zoomPercent = d.optInt("zoom")
+        if (has("font")) prefs.fontPercent = d.optInt("font")
+        if (has("keep_screen_on")) prefs.keepScreenOn = d.optBoolean("keep_screen_on")
+        if (has("motion_enabled")) {
+            prefs.motionEnabled = d.optBoolean("motion_enabled")
+            if (prefs.motionEnabled && motion == null) {
+                runCatching { startInForeground() }   // add the camera foreground type
+                motion = MotionDetector(this, { prefs.motionSensitivity }, ::onMotion).also { it.start() }
+            } else if (!prefs.motionEnabled) { motion?.stop(); motion = null }
+        }
+        if (has("wake_word")) { prefs.wakeWord = d.optBoolean("wake_word"); runCatching { startInForeground() }; Assist.setWake(prefs.wakeWord && hasMic()) }
+
+        // Apply what can be applied live.
+        updateKeepAlive()
+        if (has("heartbeat_minutes")) { main.removeCallbacks(heartbeat); main.post(heartbeat) }
+        KioskActivity.current?.let { k ->
+            k.applyBrightness(); k.applyZoomAndFont(); k.refreshClock(); k.applySettings()
+        }
+        scheduleSend(500)   // Settings sensor shows the new values
     }
 
     private fun hasMic() =

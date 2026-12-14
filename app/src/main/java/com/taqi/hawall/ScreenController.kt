@@ -27,6 +27,8 @@ object AppState {
     @Volatile var pageState = "loading"          // loading / loaded / error
     @Volatile var currentUrl = ""
     @Volatile var rendererCrashes = 0
+    @Volatile var watchdogReloads = 0
+    @Volatile var haConnected = false
 
     /** Ambient light in lux, null until the light sensor reports (or if there is none). */
     @Volatile var lux: Float? = null

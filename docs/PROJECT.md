@@ -98,6 +98,7 @@
 | `command_clock` | `mode: clock/off` | شنو يصير وقت الخمول |
 | `command_clock_cards` | `cards: [{title,value,unit,extra,sub,icon}]` | بطاقات الساعة |
 | `command_clock_theme` | `theme` | midnight/forest/plum/ember |
+| `command_setting` | أي مفتاح إعداد | يغيّر إعدادات التطبيق فوراً |
 | `command_night` | `start`, `end` (HH:mm) | الإطفاء الليلي (start فارغ يلغيه) |
 | `command_reboot` | — | إعادة تشغيل (روت) |
 | `command_update` | `url` اختياري (افتراضي `/local/ha-wall.apk`) | ينزّل APK وينصبه بـ `pm install -r` عبر stdin (روت) |
@@ -246,6 +247,15 @@ adb shell am start -n com.taqi.hawall/.KioskActivity
   dense_section_placement: true
   ```
   حتى 3 sections يملون العرض (الافتراضي 4 أعمدة → عمود فارغ، وسبب قفزة الزوم).
+
+### Watchdog
+- `KioskActivity.watchdog` كل 30s: `evaluateJavascript` يرجع `hass.connected`. سيء لمدة 120s → `loadUrl` (ورا الساعة، ما يأثر عليها). ما رجع رد خلال 20s → `rebuildWebView`. `/auth/` مستثنى. العدادات بسنسر Dashboard (`watchdog_reloads`, `ha_connected`).
+- الـ WebView ما ينوقف أبداً (ولا `onPause`) حتى يبقى فوري.
+
+### التحكم من HA
+- `command_setting` بـ `SensorService.applySettings`، يتطبق فوراً (keep-alive، heartbeat، الكاميرا، wake word، السطوع، الزوم، الساعة). سنسر `app_settings` يعرض القيم.
+- `ha/scripts/hawall_setting.yaml` (واجهة)، `ha/automations/tablet_offline_alert.yaml` (last_reported > 900s → تلفون تقي + persistent notification).
+- **أسماء الـ notify:** المطبخ `mobile_app_wall_tablet`، الصالة `_2`، غرفة النوم `_3` (كل الأجهزة اسمها "Wall Tablet"، وبـ HA name_by_user: تابلت المطبخ/الصالة/الغرفة). جهاز قديم "Hall Tablet" (sw 28) بعده موجود.
 
 ### كاش الصور
 - `ImageCache.kt` بـ `shouldInterceptRequest`: صور `/local/`, `/hacsfiles/`, `/api/image/serve/` من كاش على القرص (80MB، LRU)، stale-while-revalidate مرة بكل تشغيل. السبب: HA على http فالـ service worker ما يشتغل.

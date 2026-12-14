@@ -14,7 +14,7 @@ blueprint:
           device_class: illuminance
     notify_service:
       name: Notify service of the tablet
-      description: "مثلاً notify.mobile_app_hall"
+      description: "مثلاً notify.mobile_app_wall_tablet_2"
       selector:
         text:
     min_brightness:
