@@ -5,10 +5,10 @@ Replaces the YAML automations in ha/. Each part runs only when its option is on.
 
 from __future__ import annotations
 
-from datetime import timedelta
 import logging
 import math
 import re
+from datetime import timedelta
 from typing import Any
 
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, STATE_ON
@@ -24,11 +24,11 @@ from homeassistant.util import dt as dt_util
 from .const import (
     CONF_ALERT_NOTIFY,
     CONF_CHARGE_HIGH,
+    CONF_CHARGE_LOW,
     CONF_DOORBELL_CAMERA,
     CONF_DOORBELL_PATH,
     CONF_DOORBELL_SECONDS,
     CONF_DOORBELL_SENSOR,
-    CONF_CHARGE_LOW,
     CONF_HUMIDITY,
     CONF_LIGHTS,
     CONF_MAX_BRIGHTNESS,
@@ -47,6 +47,7 @@ from .const import (
     FEAT_DOORBELL,
     FEAT_OFFLINE,
     S_BATTERY,
+    S_CHANNEL,
     S_DASHBOARD,
     S_LIGHT,
 )
@@ -162,6 +163,10 @@ class TabletLogic:
     def _start(self) -> None:
         battery = self.t.entity_id(S_BATTERY)
 
+        # Settings changed while the tablet was offline go out once it reconnects.
+        self._track([self.t.entity_id(S_CHANNEL)], self._flush)
+        self._every(60, self._flush)
+
         if self.opt(FEAT_CHARGING) and self.opt(CONF_RELAY):
             self._track([battery, self.opt(CONF_RELAY)], self._charging_event)
             self._every(600, self._charging)
@@ -182,6 +187,9 @@ class TabletLogic:
 
         if self.opt(FEAT_DOORBELL) and self.opt(CONF_DOORBELL_SENSOR):
             self._track([self.opt(CONF_DOORBELL_SENSOR)], self._doorbell)
+
+    async def _flush(self, _arg=None) -> None:
+        await self.t.flush_pending()
 
     # ---------------- charging 20-80 ----------------
 

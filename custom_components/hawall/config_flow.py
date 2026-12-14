@@ -5,10 +5,15 @@ from __future__ import annotations
 from typing import Any
 
 import voluptuous as vol
-
-from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
+from homeassistant.config_entries import (
+    ConfigEntry,
+    ConfigFlow,
+    ConfigFlowResult,
+    OptionsFlow,
+)
 from homeassistant.core import callback
-from homeassistant.helpers import device_registry as dr, selector as sel
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import selector as sel
 
 from .const import (
     CONF_ALERT_NOTIFY,

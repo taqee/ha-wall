@@ -8,10 +8,11 @@ from typing import Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, State
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 
-from .const import CONF_DEVICE_ID, CONF_ROOM, MOBILE_APP, S_SETTINGS
+from .const import CONF_DEVICE_ID, CONF_ROOM, MOBILE_APP, S_CHANNEL, S_SETTINGS
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -24,6 +25,7 @@ class Tablet:
         self.entry = entry
         self.device_id: str = entry.data[CONF_DEVICE_ID]
         self.room: str = entry.data.get(CONF_ROOM) or entry.title
+        self.pending: dict[str, Any] = {}  # settings waiting for the tablet to reconnect
 
     # ---- registry lookups (done live, so a re-registered app is picked up) ----
 
@@ -42,6 +44,18 @@ class Tablet:
         dev = self.device
         if dev is None:
             return None
+        if e := self._mobile_entry_of(dev):
+            return e
+        # The app registered again (e.g. after a reflash): find the mobile_app device
+        # that now carries the same identifiers.
+        dev_reg = dr.async_get(self.hass)
+        for other in dev_reg.devices.values():
+            if other.id != dev.id and other.identifiers & dev.identifiers:
+                if e := self._mobile_entry_of(other):
+                    return e
+        return None
+
+    def _mobile_entry_of(self, dev: dr.DeviceEntry) -> ConfigEntry | None:
         for entry_id in dev.config_entries:
             e = self.hass.config_entries.async_get_entry(entry_id)
             if e is not None and e.domain == MOBILE_APP:
@@ -78,6 +92,25 @@ class Tablet:
 
     # ---- commands ----
 
+    @property
+    def connected(self) -> bool:
+        """True while the app's websocket push channel is subscribed in HA."""
+        wh = self.webhook_id
+        return bool(wh) and wh in self.hass.data.get(MOBILE_APP, {}).get("push_channel", {})
+
+    def channel_status(self) -> str:
+        st = self.state(S_CHANNEL)
+        return st.state if st is not None else "unknown"
+
+    async def flush_pending(self) -> None:
+        """Send settings that were changed while the tablet was not connected."""
+        if self.pending and self.connected:
+            data, self.pending = self.pending, {}
+            if not await self.try_send("command_setting", data):
+                self.pending = {**data, **self.pending}
+            else:
+                _LOGGER.info("%s: sent queued settings %s", self.room, data)
+
     async def send(self, message: str, data: dict[str, Any] | None = None) -> None:
         """Send a command_* message to this tablet only.
 
@@ -91,6 +124,11 @@ class Tablet:
         service = self.hass.data.get(MOBILE_APP, {}).get("notify")
         if service is None:
             raise HomeAssistantError("mobile_app notify service is not loaded")
+        if not self.connected:
+            raise HomeAssistantError(
+                f"تابلت {self.room} مو متصل بـ HA هسه (Command Channel: {self.channel_status()}). "
+                "شيك إن التطبيق شغال ومسجل دخول، أو دوس Re-register device in HA بإعداداته."
+            )
         kwargs: dict[str, Any] = {"target": [wh]}
         if data is not None:
             kwargs["data"] = data
@@ -107,4 +145,9 @@ class Tablet:
         return True
 
     async def set_setting(self, key: str, value: Any) -> None:
+        """Send now, or keep it and send when the tablet connects again."""
+        if not self.connected:
+            self.pending[key] = value
+            _LOGGER.info("%s offline: %s queued until it reconnects", self.room, key)
+            return
         await self.send("command_setting", {key: value})

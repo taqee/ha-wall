@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
 import time
+from datetime import timedelta
 from typing import Any
 
 from homeassistant.components.update import UpdateEntity, UpdateEntityFeature
@@ -70,6 +70,13 @@ class AppUpdate(HaWallEntity, UpdateEntity):
     @property
     def release_url(self) -> str | None:
         return self._latest.notes_url if self._latest else None
+
+    @property
+    def release_summary(self) -> str | None:
+        # Shown in the update dialog, so a bad token isn't a silent "Up-to-date".
+        if err := ReleaseChecker.get(self.hass).last_error:
+            return f"⚠️ {err}"
+        return None
 
     @property
     def in_progress(self) -> bool:

@@ -34,7 +34,7 @@ async def tablet(hass: HomeAssistant):
     hass.states.async_set("switch.lamp", "on")
     hass.config.components.add("mobile_app")
     fake = FakeNotify()
-    hass.data["mobile_app"] = {"notify": fake}
+    hass.data["mobile_app"] = {"notify": fake, "push_channel": {WH: object()}}
     await async_setup_component(hass, "persistent_notification", {})
     return dev, fake
 
@@ -200,3 +200,58 @@ async def test_doorbell(hass, tablet):
     await hass.async_block_till_done()
     assert len(fake.sent) == n
     assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_offline_tablet(hass, tablet):
+    dev, fake = tablet
+    reg = er.async_get(hass)
+    reg.async_get_or_create("sensor", "mobile_app", f"{WH}_command_channel", suggested_object_id="kitchen_command_channel", device_id=dev.id)
+    hass.states.async_set("sensor.kitchen_command_channel", "subscribe failed")
+    hass.data["mobile_app"]["push_channel"].clear()
+    await _setup(hass, dev)
+    assert hass.states.get("button.wall_tablet_screen_on").state == "unavailable"
+    n = len(fake.sent)
+    # setting is accepted and queued, no error
+    await hass.services.async_call("select", "select_option", {"entity_id": "select.wall_tablet_clock_theme", "option": "ember"}, blocking=True)
+    await hass.services.async_call("number", "set_value", {"entity_id": "number.wall_tablet_zoom", "value": 120}, blocking=True)
+    assert len(fake.sent) == n
+    from homeassistant.exceptions import HomeAssistantError
+    with pytest.raises(HomeAssistantError, match="Command Channel: subscribe failed"):
+        await hass.services.async_call("hawall", "command", {"device_id": dev.id, "command": "command_reload"}, blocking=True)
+    # tablet reconnects -> queued settings go out in one message
+    hass.data["mobile_app"]["push_channel"][WH] = object()
+    hass.states.async_set("sensor.kitchen_command_channel", "connected")
+    await hass.async_block_till_done()
+    assert fake.sent[-1] == ("command_setting", {"target": [WH], "data": {"clock_theme": "ember", "zoom": 120}})
+    assert hass.states.get("button.wall_tablet_screen_on").state != "unavailable"
+
+
+async def test_device_reregistered(hass, tablet):
+    """App registered again with a new webhook: commands follow the new registration."""
+    dev, fake = tablet
+    entry = await _setup(hass, dev)
+    old_ma_id = next(iter(dev.config_entries))
+    new_wh = "new456"
+    ma2 = MockConfigEntry(domain="mobile_app", data={"webhook_id": new_wh, "device_name": "Wall Tablet"})
+    ma2.add_to_hass(hass)
+    dreg = dr.async_get(hass)
+    dreg.async_update_device(dev.id, remove_config_entry_id=old_ma_id)
+    # registry won't hold two devices with one identifier; simulate the new one with the same id
+    other = dreg.async_get_or_create(config_entry_id=ma2.entry_id, identifiers={("mobile_app", "dev1")})
+    hass.data["mobile_app"]["push_channel"][new_wh] = object()
+    t = entry.runtime_data.tablet
+    assert t.webhook_id == new_wh, (other.id, dev.id)
+    await t.send("command_reload")
+    assert fake.sent[-1] == ("command_reload", {"target": [new_wh]})
+
+
+async def test_bad_token_is_visible(hass, tablet, tmp_path, aioclient_mock):
+    dev, fake = tablet
+    from custom_components.hawall.releases import ReleaseChecker, clean_token
+    assert clean_token(' "Bearer github_pat_x " ') == "github_pat_x"
+    ReleaseChecker.get(hass).www = tmp_path
+    aioclient_mock.get("https://api.github.com/repos/taqee/ha-wall/releases/latest", status=401)
+    await _setup(hass, dev, github_token="token github_pat_bad")
+    st = hass.states.get("update.wall_tablet_app")
+    assert "401" in st.attributes["release_summary"]
+    assert aioclient_mock.mock_calls[0][3]["Authorization"] == "Bearer github_pat_bad"
