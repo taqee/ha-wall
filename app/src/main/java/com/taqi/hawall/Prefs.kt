@@ -62,6 +62,16 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("idle_clock", true)
         set(v) = sp.edit().putBoolean("idle_clock", v).apply()
 
+    /** Clock background: midnight / forest / plum / ember. */
+    var clockTheme: String
+        get() = sp.getString("clock_theme", "midnight")!!
+        set(v) = sp.edit().putString("clock_theme", v).apply()
+
+    /** Last cards JSON from HA, so the clock has them right after a restart. */
+    var clockCardsJson: String
+        get() = sp.getString("clock_cards", "[]")!!
+        set(v) = sp.edit().putString("clock_cards", v).apply()
+
     /** Window brightness while the clock shows, 0..255. */
     var clockBrightness: Int
         get() = sp.getInt("clock_brightness", 12)

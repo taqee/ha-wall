@@ -35,6 +35,8 @@ object AppState {
     @Volatile var clockShown = false
     /** Extra line under the clock, set by HA (command_clock_text), e.g. the weather. */
     @Volatile var clockText = ""
+    /** Cards on the clock screen, from HA (command_clock_cards); persisted in Prefs. */
+    @Volatile var clockCards: List<ClockView.Card> = emptyList()
 
     /** Wall-clock time this app process started. */
     val appStartedAt = System.currentTimeMillis()

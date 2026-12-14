@@ -48,6 +48,7 @@ class SettingsActivity : Activity() {
     private lateinit var waveOn: CheckBox
     private lateinit var clockOn: CheckBox
     private lateinit var clockBri: EditText
+    private lateinit var themeSel: android.widget.Spinner
     private lateinit var nightFrom: EditText
     private lateinit var nightTo: EditText
 
@@ -140,6 +141,12 @@ class SettingsActivity : Activity() {
             isChecked = prefs.idleClock
         }
         col.addView(clockOn)
+        label("Clock background")
+        themeSel = android.widget.Spinner(this).apply {
+            adapter = android.widget.ArrayAdapter(this@SettingsActivity, android.R.layout.simple_spinner_dropdown_item, THEMES)
+            setSelection(THEMES.indexOf(prefs.clockTheme).coerceAtLeast(0))
+        }
+        col.addView(themeSel)
         label("Clock brightness 0–255")
         clockBri = field("12", prefs.clockBrightness.toString(), InputType.TYPE_CLASS_NUMBER)
         label("Night: screen fully off from (HH:mm, empty = never) — e.g. 22:00 on the bedroom tablet")
@@ -236,6 +243,7 @@ class SettingsActivity : Activity() {
         prefs.wakeOnMotion = wakeOn.isChecked
         prefs.waveWake = waveOn.isChecked
         prefs.idleClock = clockOn.isChecked
+        prefs.clockTheme = THEMES[themeSel.selectedItemPosition]
         prefs.clockBrightness = clockBri.text.toString().toIntOrNull() ?: 12
         prefs.nightStart = nightFrom.text.toString()
         prefs.nightEnd = nightTo.text.toString().ifBlank { "07:00" }
@@ -315,5 +323,8 @@ class SettingsActivity : Activity() {
             status.text = "The system blocked the dialog — use the adb command from the README"
         }
     }
-}
 
+    companion object {
+        private val THEMES = listOf("midnight", "forest", "plum", "ember")
+    }
+}

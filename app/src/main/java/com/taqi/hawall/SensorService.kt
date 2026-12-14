@@ -140,6 +140,7 @@ class SensorService : Service() {
             motion = MotionDetector(this, { prefs.motionSensitivity }, ::onMotion).also { it.start() }
         }
         commands = CommandChannel(this, ::onCommand).also { it.start() }
+        AppState.clockCards = ClockView.parseCards(prefs.clockCardsJson)
         Assist.init(this)
         Assist.onWake = { ScreenController.wake(this) }
         Assist.setWake(prefs.wakeWord && hasMic())
@@ -220,6 +221,17 @@ class SensorService : Service() {
             "command_clock_text" -> {
                 // data.text, e.g. "22° غائم" from a weather automation. Empty clears it.
                 AppState.clockText = data?.optString("text").orEmpty()
+                KioskActivity.current?.refreshClock()
+            }
+            "command_clock_cards" -> {
+                // data.cards = [{title, value, unit, extra, sub, icon}], icon e.g. "weather:rainy", "home", "bulb"
+                val json = data?.optJSONArray("cards")?.toString() ?: "[]"
+                prefs.clockCardsJson = json
+                AppState.clockCards = ClockView.parseCards(json)
+                KioskActivity.current?.refreshClock()
+            }
+            "command_clock_theme" -> {
+                prefs.clockTheme = data?.optString("theme")?.ifBlank { null } ?: "midnight"
                 KioskActivity.current?.refreshClock()
             }
             "command_clock" -> {
