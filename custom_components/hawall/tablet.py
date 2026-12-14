@@ -93,6 +93,15 @@ class Tablet:
     # ---- commands ----
 
     @property
+    def app_version(self) -> str | None:
+        """HA Wall's versionName ("1.0.<build>") from the mobile_app registration.
+
+        Not the device's sw_version: mobile_app fills that with the Android version.
+        """
+        e = self._mobile_entry()
+        return e.data.get("app_version") if e else None
+
+    @property
     def connected(self) -> bool:
         """True while the app's websocket push channel is subscribed in HA."""
         wh = self.webhook_id

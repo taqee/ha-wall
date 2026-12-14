@@ -1,4 +1,4 @@
-"""Update entity: installed app build (from the mobile_app device) vs newest APK; Install = OTA via root."""
+"""Update entity: installed HA Wall build vs the newest APK; Install = OTA via root on the tablet."""
 
 from __future__ import annotations
 
@@ -7,16 +7,18 @@ from datetime import timedelta
 from typing import Any
 
 from homeassistant.components.update import UpdateEntity, UpdateEntityFeature
-from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.event import async_track_time_interval
 
+from .const import S_DASHBOARD
 from .entity import HaWallEntity
 from .releases import Latest, ReleaseChecker, build_number, version_name
 
 SCAN_INTERVAL = timedelta(minutes=30)
-INSTALL_TIMEOUT = 600  # seconds to wait for the tablet to report the new version
+INSTALL_TIMEOUT = 600  # seconds to wait for the tablet to come back with the new build
+WATCH_EVERY = timedelta(seconds=10)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:
@@ -33,27 +35,23 @@ class AppUpdate(HaWallEntity, UpdateEntity):
         self._latest: Latest | None = None
         self._installing_since: float | None = None
         self._installing_build: int | None = None
+        self._install_error: str | None = None
+        self._unwatch = None
 
-    async def async_added_to_hass(self) -> None:
-        @callback
-        def _device_updated(event: Event) -> None:
-            if event.data.get("device_id") == self.tablet.device_id:
-                if self._installing_build is not None and (self._installed_build() or 0) >= self._installing_build:
-                    self._installing_since = None
-                    self._installing_build = None
-                self.async_write_ha_state()
-
-        self.async_on_remove(self.hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, _device_updated))
+    async def async_will_remove_from_hass(self) -> None:
+        self._stop_watch()
 
     def _installed_build(self) -> int | None:
-        dev = self.tablet.device
-        return build_number(dev.sw_version) if dev else None
+        return build_number(self.tablet.app_version)
+
+    def _tablet_update_result(self) -> str:
+        st = self.tablet.state(S_DASHBOARD)
+        return str(st.attributes.get("update_result") or "") if st is not None else ""
 
     async def async_update(self) -> None:
         self._latest = await ReleaseChecker.get(self.hass).latest()
-        if self._installing_since and time.monotonic() - self._installing_since > INSTALL_TIMEOUT:
-            self._installing_since = None
-            self._installing_build = None
+
+    # ---- state ----
 
     @property
     def installed_version(self) -> str | None:
@@ -64,8 +62,7 @@ class AppUpdate(HaWallEntity, UpdateEntity):
     def latest_version(self) -> str | None:
         if self._latest is None:
             return self.installed_version  # nothing newer known
-        installed = self._installed_build() or 0
-        return version_name(max(self._latest.build, installed))
+        return version_name(max(self._latest.build, self._installed_build() or 0))
 
     @property
     def release_url(self) -> str | None:
@@ -73,7 +70,11 @@ class AppUpdate(HaWallEntity, UpdateEntity):
 
     @property
     def release_summary(self) -> str | None:
-        # Shown in the update dialog, so a bad token isn't a silent "Up-to-date".
+        # Shown in the update dialog, so a failure isn't a silent "Up-to-date" or endless spinner.
+        if self._install_error:
+            return f"⚠️ {self._install_error}"
+        if self.in_progress and self._tablet_update_result().startswith("waiting"):
+            return f"👆 اضغط Update على شاشة تابلت {self.tablet.room}"
         if err := ReleaseChecker.get(self.hass).last_error:
             return f"⚠️ {err}"
         return None
@@ -84,11 +85,12 @@ class AppUpdate(HaWallEntity, UpdateEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        checker = ReleaseChecker.get(self.hass)
         return {
             "source": self._latest.source if self._latest else None,
-            "last_error": checker.last_error,
+            "last_error": self._install_error or ReleaseChecker.get(self.hass).last_error,
         }
+
+    # ---- install ----
 
     async def async_install(self, version: str | None, backup: bool, **kwargs: Any) -> None:
         checker = ReleaseChecker.get(self.hass)
@@ -97,17 +99,45 @@ class AppUpdate(HaWallEntity, UpdateEntity):
             raise HomeAssistantError("No APK found (GitHub release or /config/www/ha-wall-<build>.apk)")
         if version and build_number(version) != latest.build:
             raise HomeAssistantError(f"Only the newest build ({version_name(latest.build)}) can be installed")
+        if not self.tablet.connected:
+            raise HomeAssistantError(f"تابلت {self.tablet.room} مو متصل بـ HA هسه، فما يكدر يستلم التحديث")
         self._latest = latest
+        self._install_error = None
         self._installing_since = time.monotonic()
         self._installing_build = latest.build
         self.async_write_ha_state()
         try:
             path = await checker.ensure_local(latest)
-            # The tablet downloads it from HA and installs with root, then the app restarts
-            # and re-registers, which updates the device's sw_version.
+            # The tablet downloads it from HA and installs it with root, then the app restarts
+            # and re-registers with the new app_version.
             await self.tablet.send("command_update", {"url": path})
-        except Exception:
-            self._installing_since = None
-            self._installing_build = None
-            self.async_write_ha_state()
+        except Exception as err:
+            self._finish(f"Install failed: {err}")
             raise
+        self._stop_watch()
+        self._unwatch = async_track_time_interval(self.hass, self._watch, WATCH_EVERY)
+
+    async def _watch(self, _now=None) -> None:
+        if (self._installed_build() or 0) >= (self._installing_build or 0):
+            self._finish(None)
+            return
+        result = self._tablet_update_result()
+        if result and result not in ("installing", "Update installed") and not result.startswith("waiting"):
+            self._finish(f"{self.tablet.room}: {result}")  # e.g. no root, download failed
+            return
+        if time.monotonic() - (self._installing_since or 0) > INSTALL_TIMEOUT:
+            self._finish(f"{self.tablet.room} didn't come back with {version_name(self._installing_build or 0)} in 10 min")
+
+    @callback
+    def _finish(self, error: str | None) -> None:
+        self._stop_watch()
+        self._installing_since = None
+        self._installing_build = None
+        self._install_error = error
+        self.async_write_ha_state()
+
+    @callback
+    def _stop_watch(self) -> None:
+        if self._unwatch is not None:
+            self._unwatch()
+            self._unwatch = None

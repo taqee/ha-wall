@@ -257,7 +257,16 @@ class SensorService : Service() {
                 // data.url optional; default <HA>/local/ha-wall.apk
                 val url = data?.optString("url").orEmpty()
                 toast("Updating HA Wall…")
-                io.execute { val r = Updater.update(this, url); Log.i(TAG, r); toast(r) }
+                AppState.updateResult = "installing"
+                AppState.changed()
+                io.execute {
+                    val r = Updater.update(this, url)
+                    Log.i(TAG, r); toast(r)
+                    // On success the app is replaced and restarts; a failure stays visible in HA.
+                    // "installing" = handed to Android; InstallResultReceiver reports the outcome.
+                    AppState.updateResult = r
+                    AppState.changed()
+                }
             }
             "command_url" -> {
                 val url = data?.optString("url").orEmpty()

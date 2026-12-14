@@ -29,6 +29,8 @@ object AppState {
     @Volatile var rendererCrashes = 0
     @Volatile var watchdogReloads = 0
     @Volatile var haConnected = false
+    /** Result of the last command_update ("downloading…", "Update failed: …"), shown to HA. */
+    @Volatile var updateResult = ""
 
     /** Ambient light in lux, null until the light sensor reports (or if there is none). */
     @Volatile var lux: Float? = null

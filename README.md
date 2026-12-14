@@ -354,7 +354,9 @@ action:
 - نص "فتح صفحة": اكتب `/lovelace/cameras` ويفتحها.
 - خدمة `hawall.command` لأي أمر من أتمتة: `device_id` + `command` + `data`.
 
-**تحديث التطبيق من HA (OTA):** كل تابلت عنده كيان update اسمه "التطبيق"، يطلع بـ Settings ← Updates إذا أكو نسخة أجدد، ودوسة Install تكفي. HA ينزّل الـ APK لـ `/config/www/ha-wall-<build>.apk`، والتابلت يسحبه ويثبته بالروت ويرجع يفتح.
+**تحديث التطبيق من HA (OTA):** كل تابلت عنده كيان update اسمه "App"، يطلع بـ Settings ← Updates إذا أكو نسخة أجدد، ودوسة Install تكفي. HA ينزّل الـ APK لـ `/config/www/ha-wall-<build>.apk`، والتابلت يسحبه ويثبته ويرجع يفتح. إذا فشل، السبب يطلع بنافذة التحديث.
+- **بدون روت:** لازم مرة وحدة تسمح لـ HA Wall يثبت تطبيقات: Settings ← Apps ← HA Wall ← Install unknown apps ← Allow (التطبيق يفتحلك هالصفحة إذا ما مسموح). أول تحديث يطلب منك دوسة **Update** على التابلت، والتحديثات اللي بعده تصير وحدها (أندرويد 12+).
+- **ويا روت:** يتثبت بصمت.
 - **من GitHub:** كل build على main ينزل كـ Release (`build-<N>`). سوّي fine-grained token: GitHub ← Settings ← Developer settings ← Fine-grained tokens ← Generate. Repository access: Only select repositories ← `ha-wall`. Permissions: **Contents: Read-only** بس. حطه بـ Configure مال أي تابلت (واحد يكفي للكل).
 - **بدون token:** حط الـ APK بـ `/config/www/` باسم `ha-wall-<build>.apk` (نفس اسمه من CI)، وHA يعرضه كتحديث.
 
