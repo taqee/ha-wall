@@ -97,7 +97,9 @@ class ClockView(context: Context) : View(context) {
         val t = themes[name] ?: themes.getValue("midnight")
         val xmas = name == "christmas"
 
-        // Background: deep diagonal gradient + two soft glows.
+        // Background: deep diagonal gradient + two soft glows. The paint's alpha also scales a shader, so
+        // reset it: otherwise the last card colour (alpha 14) made the background see-through.
+        fill.color = Color.BLACK
         fill.shader = LinearGradient(w * .67f, 0f, w * .33f, h, t.bg2, t.bg, Shader.TileMode.CLAMP)
         canvas.drawRect(0f, 0f, w, h, fill)
         val k = minOf(w / 1920f, h / 1200f)
@@ -162,6 +164,7 @@ class ClockView(context: Context) : View(context) {
     }
 
     private fun glow(cv: Canvas, x: Float, y: Float, r: Float, color: Int, alpha: Int) {
+        fill.color = Color.BLACK
         fill.shader = RadialGradient(x, y, r, Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color)),
             Color.TRANSPARENT, Shader.TileMode.CLAMP)
         cv.drawCircle(x, y, r, fill)
@@ -225,6 +228,7 @@ class ClockView(context: Context) : View(context) {
     private fun drawTree(cv: Canvas, cx: Float, base: Float, twinkle: Boolean) {
         fill.color = c("#5a3a24"); cv.drawRect(cx - 16, base - 34, cx + 16, base + 6, fill)
         val tiers = arrayOf(floatArrayOf(base - 30, base - 170, 150f), floatArrayOf(base - 130, base - 260, 118f), floatArrayOf(base - 220, base - 340, 86f))
+        fill.color = Color.BLACK
         for (tr in tiers) {
             val b = tr[0]; val t = tr[1]; val hw = tr[2]
             fill.shader = LinearGradient(cx, t, cx, b, c("#2fa865"), c("#14663d"), Shader.TileMode.CLAMP)
@@ -266,6 +270,7 @@ class ClockView(context: Context) : View(context) {
     /** Vector Santa hat (drawn in a 300×200 box around the band centre), tilted a bit to the left. */
     private fun santaHat(cv: Canvas, x: Float, y: Float, scale: Float) {
         cv.save(); cv.translate(x, y); cv.rotate(-11.5f); cv.scale(scale, scale)
+        fill.color = Color.BLACK
         fill.shader = LinearGradient(-80f, -160f, 80f, 0f, c("#ff4b4b"), c("#b3161f"), Shader.TileMode.CLAMP)
         path.reset(); path.moveTo(-88f, -10f)
         path.cubicTo(-70f, -120f, 20f, -175f, 95f, -150f); path.cubicTo(130f, -138f, 150f, -100f, 150f, -70f)

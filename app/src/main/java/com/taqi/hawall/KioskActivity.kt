@@ -278,6 +278,7 @@ class KioskActivity : Activity() {
 
         // Idle clock: above the page and the dim overlay, under the hot-corner / mic.
         clock = ClockView(this).apply {
+            setBackgroundColor(Color.BLACK) // never let the dashboard show through
             visibility = View.GONE
             setOnClickListener { hideClock(); ScreenController.touch() }
         }
