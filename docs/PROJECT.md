@@ -105,7 +105,9 @@
 ### المساعد الصوتي (Assist)
 - زر مايك يسار تحت → `AudioRecord` 16kHz mono → websocket `assist_pipeline/run` (stt→tts)، الصوت binary frames تبدأ بـ `stt_binary_handler_id`، وفريم فيه بس الـ id ينهي الصوت. VAD من HA. الرد يشتغل بـ `MediaPlayer` من `tts_output.url`.
 - `conversation_id` ينحفظ حتى الأسئلة المتتالية تتذكر السياق. الحد الأقصى للجلسة 30 ثانية.
-- ماكو أي شي يشتغل بين الجلسات.
+- ماكو أي شي يشتغل بين الجلسات، إلا إذا **Wake word** مفعّل.
+- **Wake word (مطفي افتراضياً):** الـ run يبدأ من `wake_word` stage (`input.timeout` 3600s و`timeout` الكلي 3720s)، والمايك يبعث بشكل مستمر، وكلمة التنبيه يكشفها HA (add-on openWakeWord + Streaming wake word بالـ pipeline). الرام بالتابلت تقريباً صفر، والشبكة ~32KB/s. بعد كل أمر أو timeout يرجع يبدأ run جديد (backoff لحد 60s إذا HA طافي). الـ foreground service ياخذ type `microphone`.
+- رفضنا تشغيل موديل على التابلت (TFLite + openWakeWord) لأنه ياخذ ~20–30MB رام ومكتبات native، والرام هو الأولوية.
 
 ### Wi-Fi keep-alive
 - Fire OS (MediaTek) كان يتجاهل `WifiLock HIGH_PERF` ويدخل الواي فاي بوضع نوم → ping من 100 لـ 900ms وpacket loss. على LineageOS لازم نعيد الفحص: إذا الـ ping زين وهي Off، خليها Off.
@@ -130,7 +132,8 @@ app/src/main/java/com/taqi/hawall/
 ├── ScreenController.kt AdminReceiver + wake/off + AppState
 ├── WifiKeepAlive.kt   UDP keep-alive
 ├── LightMonitor.kt    حساس الإضاءة (throttled)
-├── Assist.kt          مايك → HA Assist pipeline
+├── Assist.kt          مايك → HA Assist pipeline (push-to-talk + wake word عن طريق HA)
+├── ImageCache.kt      كاش صور الداشبورد على القرص
 ├── Root.kt            su helper (اختياري)
 ├── Updater.kt         OTA من HA (روت)
 └── BootReceiver.kt    boot + MY_PACKAGE_REPLACED
@@ -235,6 +238,9 @@ adb shell am start -n com.taqi.hawall/.KioskActivity
   dense_section_placement: true
   ```
   حتى 3 sections يملون العرض (الافتراضي 4 أعمدة → عمود فارغ، وسبب قفزة الزوم).
+
+### كاش الصور
+- `ImageCache.kt` بـ `shouldInterceptRequest`: صور `/local/`, `/hacsfiles/`, `/api/image/serve/` من كاش على القرص (80MB، LRU)، stale-while-revalidate مرة بكل تشغيل. السبب: HA على http فالـ service worker ما يشتغل.
 
 ### السطوع التلقائي
 - blueprint `ha/blueprints/automation/hawall/auto_brightness.yaml` + أتمتة لكل تابلت `ha/automations/*_tablet_brightness.yaml`.

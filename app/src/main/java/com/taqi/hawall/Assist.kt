@@ -116,6 +116,7 @@ object Assist : WebSocketListener() {
                     .put("start_stage", if (wakeRun) "wake_word" else "stt")
                     .put("end_stage", "tts")
                     .put("input", input)
+                if (wakeRun) run.put("timeout", WAKE_TIMEOUT_S + 120)   // whole-run limit (HA default 300 s)
                 p.assistPipeline.takeIf { it.isNotBlank() }?.let { run.put("pipeline", it) }
                 conversationId?.let { run.put("conversation_id", it) }
                 webSocket.send(run.toString())
