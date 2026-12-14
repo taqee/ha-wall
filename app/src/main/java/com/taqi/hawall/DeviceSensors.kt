@@ -221,6 +221,7 @@ object DeviceSensors {
                 .put("screen_off_seconds", pr.screenOffSeconds)
                 .put("idle_clock", pr.idleClock)
                 .put("clock_theme", pr.clockTheme)
+                .put("clock_snow", pr.clockSnow)
                 .put("clock_brightness", pr.clockBrightness)
                 .put("night_start", pr.nightStart)
                 .put("night_end", pr.nightEnd)

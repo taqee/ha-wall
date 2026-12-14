@@ -23,7 +23,8 @@ fields:
           - { label: "السطوع 0-255 (-1 = النظام)", value: brightness }
           - { label: "إطفاء/ساعة بعد N ثانية (0 = أبداً)", value: screen_off_seconds }
           - { label: "وقت الخمول يعرض ساعة (true/false)", value: idle_clock }
-          - { label: "لون الساعة midnight/forest/plum/ember", value: clock_theme }
+          - { label: "لون الساعة midnight/forest/plum/ember/christmas/auto", value: clock_theme }
+          - { label: "كرسمس: ثلج يتساقط وأضواء ترمش (true/false)", value: clock_snow }
           - { label: "سطوع الساعة 0-255", value: clock_brightness }
           - { label: "بداية الليل HH:mm (فارغ = بدون)", value: night_start }
           - { label: "نهاية الليل HH:mm", value: night_end }

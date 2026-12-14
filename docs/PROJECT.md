@@ -78,7 +78,7 @@
 ### الحركة والشاشة
 - الكاميرا الأمامية بدقة واطية ~4 fps (Camera2، بدون معاينة، ما تنحفظ صور)، مقارنة شبكة 32×24 بين الفريمات، تحتاج فريمين متتاليين حتى تعتبرها حركة.
 - حركة → تشتغل الشاشة + `motion = on`.
-- **وضع الساعة** (`ClockView` + `ClockIcons`، الافتراضي): تصميم "بطاقات" اختاره تقي: ساعة Outfit 200 + تاريخ ar-IQ + تحية يمين، 3 بطاقات يسار (طقس، غرفة، إضاءة وسويجات) بأيقونات Canvas بتدرجات. خلفية midnight (اختيار تقي)، والباقي forest/plum/ember. سطوع 12/255، drift ضد الطبع. البيانات من `ha/automations/tablet_clock_cards.yaml` (`command_clock_cards`، تنحفظ بـ Prefs). attribute `clock` بسنسر Screen On.
+- **وضع الساعة** (`ClockView` + `ClockIcons`، الافتراضي): تصميم "بطاقات" اختاره تقي: ساعة Outfit 200 + تاريخ ar-IQ + تحية يمين، 3 بطاقات يسار (طقس، غرفة، إضاءة وسويجات) بأيقونات Canvas بتدرجات. خلفية midnight (اختيار تقي)، والباقي forest/plum/ember، و christmas (سلسلة أضواء، شجرة، هدايا، ثلج ثابت؛ `clock_snow` يشغّل ثلج متساقط وأضواء ترمش ~8fps، مطفي افتراضياً)، و auto (كرسمس 20/12–6/1). سطوع 12/255، drift ضد الطبع. البيانات من `ha/automations/tablet_clock_cards.yaml` (`command_clock_cards`، تنحفظ بـ Prefs). attribute `clock` بسنسر Screen On.
 - **الإطفاء الليلي:** `night_start`/`night_end` لكل تابلت (غرفة النوم: 22:00–07:00). بالليل الخمول = `lockNow` والحركة/التلويحة ما تشغّل.
 - **تلويحة اليد** (`LightMonitor`، مفعّل افتراضياً): بس والشاشة مطفية. baseline يتبع الضوء ببطء؛ هبوط لأقل من 40٪ منه ثم رجوع لـ 70٪ خلال 1.2s = تلويحة (cooldown 3s). هبوط يبقى أكثر من 1.2s = ضوء انطفى → baseline جديد. ما يشتغل تحت 3 lx. الحساس on-change فالكلفة تقريباً صفر.
 - بدون حركة/لمس لمدة N ثانية (افتراضي 120) → **إطفاء حقيقي** بـ `DevicePolicyManager.lockNow()` (Device Admin)، أو تعتيم لحد السواد إذا Device Admin مو مفعّل.
@@ -97,7 +97,7 @@
 | `command_clock_text` | `text` | سطر تحت الساعة (فارغ يمسحه) |
 | `command_clock` | `mode: clock/off` | شنو يصير وقت الخمول |
 | `command_clock_cards` | `cards: [{title,value,unit,extra,sub,icon}]` | بطاقات الساعة |
-| `command_clock_theme` | `theme` | midnight/forest/plum/ember |
+| `command_clock_theme` | `theme`, `snow` | midnight/forest/plum/ember/christmas/auto |
 | `command_setting` | أي مفتاح إعداد | يغيّر إعدادات التطبيق فوراً |
 | `command_night` | `start`, `end` (HH:mm) | الإطفاء الليلي (start فارغ يلغيه) |
 | `command_reboot` | — | إعادة تشغيل (روت) |

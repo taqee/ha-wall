@@ -62,10 +62,16 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("idle_clock", true)
         set(v) = sp.edit().putBoolean("idle_clock", v).apply()
 
-    /** Clock background: midnight / forest / plum / ember. */
+    /** Clock background: midnight / forest / plum / ember / christmas, or "auto" (christmas from
+     *  20 Dec to 6 Jan, midnight otherwise). */
     var clockTheme: String
         get() = sp.getString("clock_theme", "midnight")!!
         set(v) = sp.edit().putString("clock_theme", v).apply()
+
+    /** Christmas theme only: falling snow + twinkling lights at ~8 fps. Off = static decorations. */
+    var clockSnow: Boolean
+        get() = sp.getBoolean("clock_snow", false)
+        set(v) = sp.edit().putBoolean("clock_snow", v).apply()
 
     /** Last cards JSON from HA, so the clock has them right after a restart. */
     var clockCardsJson: String

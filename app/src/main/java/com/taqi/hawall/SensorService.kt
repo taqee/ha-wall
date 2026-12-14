@@ -236,6 +236,7 @@ class SensorService : Service() {
             }
             "command_clock_theme" -> {
                 prefs.clockTheme = data?.optString("theme")?.ifBlank { null } ?: "midnight"
+                if (data?.has("snow") == true) prefs.clockSnow = data.optBoolean("snow")
                 KioskActivity.current?.refreshClock()
             }
             "command_clock" -> {
@@ -281,6 +282,7 @@ class SensorService : Service() {
         if (has("screen_off_seconds")) prefs.screenOffSeconds = d.optInt("screen_off_seconds")
         if (has("idle_clock")) prefs.idleClock = d.optBoolean("idle_clock")
         if (has("clock_theme")) prefs.clockTheme = d.optString("clock_theme")
+        if (has("clock_snow")) prefs.clockSnow = d.optBoolean("clock_snow")
         if (has("clock_brightness")) prefs.clockBrightness = d.optInt("clock_brightness")
         if (has("night_start")) prefs.nightStart = d.optString("night_start")
         if (has("night_end")) prefs.nightEnd = d.optString("night_end")

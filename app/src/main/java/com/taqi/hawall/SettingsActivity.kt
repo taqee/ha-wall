@@ -49,6 +49,7 @@ class SettingsActivity : Activity() {
     private lateinit var clockOn: CheckBox
     private lateinit var clockBri: EditText
     private lateinit var themeSel: android.widget.Spinner
+    private lateinit var snowOn: CheckBox
     private lateinit var nightFrom: EditText
     private lateinit var nightTo: EditText
 
@@ -147,6 +148,11 @@ class SettingsActivity : Activity() {
             setSelection(THEMES.indexOf(prefs.clockTheme).coerceAtLeast(0))
         }
         col.addView(themeSel)
+        snowOn = CheckBox(this).apply {
+            text = "Christmas: falling snow + twinkling lights (uses a little CPU while the clock shows)"
+            isChecked = prefs.clockSnow
+        }
+        col.addView(snowOn)
         label("Clock brightness 0–255")
         clockBri = field("12", prefs.clockBrightness.toString(), InputType.TYPE_CLASS_NUMBER)
         label("Night: screen fully off from (HH:mm, empty = never) — e.g. 22:00 on the bedroom tablet")
@@ -244,6 +250,7 @@ class SettingsActivity : Activity() {
         prefs.waveWake = waveOn.isChecked
         prefs.idleClock = clockOn.isChecked
         prefs.clockTheme = THEMES[themeSel.selectedItemPosition]
+        prefs.clockSnow = snowOn.isChecked
         prefs.clockBrightness = clockBri.text.toString().toIntOrNull() ?: 12
         prefs.nightStart = nightFrom.text.toString()
         prefs.nightEnd = nightTo.text.toString().ifBlank { "07:00" }
@@ -325,6 +332,6 @@ class SettingsActivity : Activity() {
     }
 
     companion object {
-        private val THEMES = listOf("midnight", "forest", "plum", "ember")
+        private val THEMES = listOf("midnight", "forest", "plum", "ember", "christmas", "auto")
     }
 }

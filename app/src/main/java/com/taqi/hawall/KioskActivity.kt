@@ -159,7 +159,7 @@ class KioskActivity : Activity() {
         AppState.changed()
     }
 
-    fun refreshClock() { clock?.invalidate() }
+    fun refreshClock() { clock?.restart() }
 
     /** After command_setting: window flags and the periodic reload follow the new values. */
     fun applySettings() {

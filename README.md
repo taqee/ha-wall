@@ -123,7 +123,8 @@ adb shell cmd package set-home-activity com.taqi.hawall/.KioskActivity
 - الكاميرا الأمامية تشتغل بدقة واطية حوالي 4 فريمات بالثانية، ومحد يشوفها ولا تنحفظ أي صورة. التطبيق يقارن الفريمات حتى يكشف الحركة.
 - **تلويحة اليد:** إذا الشاشة مطفية ومرّرت إيدك فوك حساس الإضاءة (فوك الشاشة)، تشتغل فوراً. يتحسب بس إذا الضوء نزل لأقل من 40٪ ورجع خلال ~1.2 ثانية، فإطفاء ضوء الغرفة أو الغيوم ما يشغّلها. ما يشتغل بالظلام الكامل (أقل من 3 lx). تطفيه من الإعدادات: **Wake screen with a hand wave**.
 - إذا صارت حركة: تشتغل الشاشة، و`binary_sensor.wall_tablet_motion` يصير `on`، ويرجع `off` بعد 30 ثانية بدون حركة.
-- **وضع الساعة** (الافتراضي): إذا مرت المدة بدون حركة ولا لمس، تطلع شاشة الساعة بسطوع واطي (12 من 255): الوقت والتاريخ بالعربي وتحية حسب الوقت يمين، ويسار 3 بطاقات (الطقس، حرارة ورطوبة الغرفة، المصابيح والسويجات الشغالة) بأيقونات ملوّنة. الخلفية تختارها من الإعدادات (midnight الافتراضي، forest، plum، ember). لمسة أو حركة أو تلويحة ترجع الداشبورد.
+- **وضع الساعة** (الافتراضي): إذا مرت المدة بدون حركة ولا لمس، تطلع شاشة الساعة بسطوع واطي (12 من 255): الوقت والتاريخ بالعربي وتحية حسب الوقت يمين، ويسار 3 بطاقات (الطقس، حرارة ورطوبة الغرفة، المصابيح والسويجات الشغالة) بأيقونات ملوّنة. الخلفية تختارها من الإعدادات (midnight الافتراضي، forest، plum، ember، christmas، أو auto اللي يصير كرسمس من 20 كانون الأول لـ 6 كانون الثاني وبعدها midnight).
+- **وضع الكرسمس** (`christmas`): خلفية خضرة غامقة، سلسلة أضواء ملوّنة فوق، شجرة بزينة ونجمة وهدايا يمين تحت، وثلج ثابت. كله مرسوم بالكود بدون صور. الثلج المتساقط والأضواء اللي ترمش اختيارية (`clock_snow`، مطفية افتراضياً) لأنها ترسم ~8 مرات بالثانية وقت ما الساعة ظاهرة فقط. لمسة أو حركة أو تلويحة ترجع الداشبورد.
   - كلها مرسومة بالكود مرة بالدقيقة، بدون صور ولا أنيميشن (~1–2MB، أغلبها خطّين Outfit وIBM Plex Sans Arabic مرخصة OFL). وتتحرك كم بكسل كل دقيقة حتى ما تطبع على الشاشة.
   - بيانات البطاقات تجي من الأتمتة `ha/automations/tablet_clock_cards.yaml` (كل دقيقتين). للسويجات: حط label اسمه `clock_switch` على السويجات اللي تريد تنعد، وإلا يعد كل السويجات ما عدا الريلي وسويجات الإعدادات.
   - تطفيها من الإعدادات: **When idle show a clock**.
@@ -200,7 +201,7 @@ data:
       - { title: داخل البيت, value: "22", unit: "°", extra: "48%", sub: الصالة, icon: home }
       - { title: الإضاءة والسويجات, value: "٥ شغّالة", sub: "٣ مصابيح · ٢ سويج", icon: bulb }
 
-# لون خلفية الساعة: midnight / forest / plum / ember
+# لون خلفية الساعة: midnight / forest / plum / ember / christmas / auto  (snow: true اختياري للكرسمس)
 service: notify.mobile_app_wall_tablet
 data:
   message: command_clock_theme
@@ -303,7 +304,7 @@ data:
     clock_theme: plum
     keepalive_mode: "off"      # off / screen_on / always
 ```
-المفاتيح: `brightness`, `screen_off_seconds`, `idle_clock`, `clock_theme`, `clock_brightness`, `night_start`, `night_end`, `keepalive_mode`, `motion_enabled`, `motion_sensitivity`, `wake_on_motion`, `wave_wake`, `full_screen_off`, `wake_word`, `reload_hours`, `heartbeat_minutes`, `zoom`, `font`, `keep_screen_on`.
+المفاتيح: `brightness`, `screen_off_seconds`, `idle_clock`, `clock_theme`, `clock_snow`, `clock_brightness`, `night_start`, `night_end`, `keepalive_mode`, `motion_enabled`, `motion_sensitivity`, `wake_on_motion`, `wave_wake`, `full_screen_off`, `wake_word`, `reload_hours`, `heartbeat_minutes`, `zoom`, `font`, `keep_screen_on`.
 
 ### أسماء التابلتات بـ HA
 التابلتات الثلاث مسجّلة باسم الجهاز "Wall Tablet"، فخدمات الـ notify صارت:
