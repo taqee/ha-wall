@@ -65,7 +65,7 @@
 | `screen_on` | binary_sensor | attributes: `dimmed`, `full_off_available` |
 | `command_channel` | sensor | connected / disconnected؛ attribute `webview` = حزمة ونسخة WebView |
 | `dashboard` | sensor | loaded / loading / error؛ attributes: `url`, `renderer_crashes` |
-| `light_level` | sensor lx | حساس الإضاءة؛ push فوري إذا تغيّر >30٪ و>5lx، أقصى مرة كل 30 ثانية (listener ~1Hz batched) |
+| `light_level` | sensor lx | حساس الإضاءة؛ push فوري إذا تغيّر >30٪ و>5lx، أقصى مرة كل 30 ثانية |
 | `memory_free` | sensor MB | attributes: `total_mb`, `low_memory` |
 | `thermal_status` | sensor | `PowerManager.currentThermalStatus`؛ attribute `headroom` |
 | `last_boot` | sensor timestamp | |
@@ -78,6 +78,7 @@
 ### الحركة والشاشة
 - الكاميرا الأمامية بدقة واطية ~4 fps (Camera2، بدون معاينة، ما تنحفظ صور)، مقارنة شبكة 32×24 بين الفريمات، تحتاج فريمين متتاليين حتى تعتبرها حركة.
 - حركة → تشتغل الشاشة + `motion = on`.
+- **تلويحة اليد** (`LightMonitor`، مفعّل افتراضياً): بس والشاشة مطفية. baseline يتبع الضوء ببطء؛ هبوط لأقل من 40٪ منه ثم رجوع لـ 70٪ خلال 1.2s = تلويحة (cooldown 3s). هبوط يبقى أكثر من 1.2s = ضوء انطفى → baseline جديد. ما يشتغل تحت 3 lx. الحساس on-change فالكلفة تقريباً صفر.
 - بدون حركة/لمس لمدة N ثانية (افتراضي 120) → **إطفاء حقيقي** بـ `DevicePolicyManager.lockNow()` (Device Admin)، أو تعتيم لحد السواد إذا Device Admin مو مفعّل.
 
 ### أوامر من HA (`notify.mobile_app_<device>`)

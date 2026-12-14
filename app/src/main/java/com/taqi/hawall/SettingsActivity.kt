@@ -45,6 +45,7 @@ class SettingsActivity : Activity() {
     private lateinit var assistOn: CheckBox
     private lateinit var pipeline: EditText
     private lateinit var wakeOn2: CheckBox
+    private lateinit var waveOn: CheckBox
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -118,6 +119,11 @@ class SettingsActivity : Activity() {
         col.addView(motionOn)
         wakeOn = CheckBox(this).apply { text = "Wake screen on motion"; isChecked = prefs.wakeOnMotion }
         col.addView(wakeOn)
+        waveOn = CheckBox(this).apply {
+            text = "Wake screen with a hand wave over the light sensor"
+            isChecked = prefs.waveWake
+        }
+        col.addView(waveOn)
 
         label("Motion sensitivity 1–100")
         sens = field("60", prefs.motionSensitivity.toString(), InputType.TYPE_CLASS_NUMBER)
@@ -205,6 +211,7 @@ class SettingsActivity : Activity() {
         ) requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 8)
         prefs.motionEnabled = motionOn.isChecked
         prefs.wakeOnMotion = wakeOn.isChecked
+        prefs.waveWake = waveOn.isChecked
         prefs.fullScreenOff = fullOff.isChecked
         prefs.motionSensitivity = sens.text.toString().toIntOrNull() ?: 60
         prefs.screenOffSeconds = offAfter.text.toString().toIntOrNull() ?: 120

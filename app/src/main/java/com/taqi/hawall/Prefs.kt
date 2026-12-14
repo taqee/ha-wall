@@ -57,6 +57,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("motion_enabled", true)
         set(v) = sp.edit().putBoolean("motion_enabled", v).apply()
 
+    /** Wake the screen when a hand passes over the light sensor (sharp dip that recovers within ~1 s). */
+    var waveWake: Boolean
+        get() = sp.getBoolean("wave_wake", true)
+        set(v) = sp.edit().putBoolean("wave_wake", v).apply()
+
     /** 1 (least sensitive) .. 100 (most sensitive). */
     var motionSensitivity: Int
         get() = sp.getInt("motion_sens", 60)

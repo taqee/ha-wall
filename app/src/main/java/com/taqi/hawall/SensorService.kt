@@ -138,11 +138,25 @@ class SensorService : Service() {
         Assist.init(this)
         Assist.onWake = { ScreenController.wake(this) }
         Assist.setWake(prefs.wakeWord && hasMic())
-        light = LightMonitor(this) { main.post { scheduleSend(500) } }.also { it.start() }
+        light = LightMonitor(
+            this,
+            waveEnabled = { prefs.waveWake },
+            screenOff = { !ScreenController.isScreenOn(this) },
+            onWave = { main.post { onWave() } },
+            onSignificantChange = { main.post { scheduleSend(500) } },
+        ).also { it.start() }
 
         io.execute { runCatching { client.updateRegistration() } }
         main.post(heartbeat)
         main.postDelayed(idleLoop, 2_000)
+    }
+
+    /** Hand waved over the light sensor while the screen was off. */
+    private fun onWave() {
+        Log.i(TAG, "Hand wave → wake")
+        ScreenController.touch()
+        updateKeepAlive(forceOn = true)
+        ScreenController.wake(this)
     }
 
     /** Camera thread → main. */
