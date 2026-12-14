@@ -101,6 +101,7 @@
 | `command_setting` | أي مفتاح إعداد | يغيّر إعدادات التطبيق فوراً |
 | `command_night` | `start`, `end` (HH:mm) | الإطفاء الليلي (start فارغ يلغيه) |
 | `command_reboot` | — | إعادة تشغيل (روت) |
+| `command_health_reset` | — | تصفير عدادات سنسر App Health |
 | `command_update` | `url` اختياري (افتراضي `/local/ha-wall.apk`) | ينزّل APK وينصبه بـ `pm install -r` عبر stdin (روت) |
 | أي نص ثاني | `title` اختياري | يشغّل الشاشة ويطلع تنبيه |
 

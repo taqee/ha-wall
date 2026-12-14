@@ -491,6 +491,25 @@ class KioskActivity : Activity() {
             }
         }
 
+        // Renderer hang (page JS stuck, touch does nothing): note it, and if it doesn't recover in
+        // RENDERER_KILL_MS kill the renderer; onRenderProcessGone then rebuilds the WebView.
+        if (Build.VERSION.SDK_INT >= 29) {
+            wv.setWebViewRenderProcessClient(object : android.webkit.WebViewRenderProcessClient() {
+                private var since = 0L
+                override fun onRenderProcessUnresponsive(view: WebView, renderer: android.webkit.WebViewRenderProcess?) {
+                    val now = SystemClock.elapsedRealtime()
+                    if (since == 0L) { since = now; Health.rendererUnresponsive(); Log.w(TAG, "WebView renderer unresponsive") }
+                    else if (now - since > RENDERER_KILL_MS && renderer != null) {
+                        Log.e(TAG, "WebView renderer stuck ${(now - since) / 1000}s, killing it")
+                        since = 0L
+                        Health.rendererKilled()
+                        renderer.terminate()
+                    }
+                }
+                override fun onRenderProcessResponsive(view: WebView, renderer: android.webkit.WebViewRenderProcess?) { since = 0L }
+            })
+        }
+
         // A WebChromeClient makes alert()/confirm()/prompt() show as normal dialogs.
         wv.webChromeClient = object : WebChromeClient() {}
 
@@ -651,6 +670,7 @@ class KioskActivity : Activity() {
         private const val INITIAL_RETRY_MS = 5_000L
         private const val MAX_RETRY_MS = 60_000L
         private const val REQ_CAMERA = 7
+        private const val RENDERER_KILL_MS = 20_000L
         private const val WATCHDOG_MS = 30_000L
         private const val STUCK_MS = 120_000L
         /** "ok" = HA frontend connected; "disc" = loaded but websocket down; "nohass" = HA app not up. */

@@ -9,6 +9,12 @@ class App : Application() {
         super.onCreate()
         // chrome://inspect from a PC over adb. Off in normal builds.
         WebView.setWebContentsDebuggingEnabled(BuildConfigShim.DEBUG)
+        Health.init(this)
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        Health.memoryPressure(level)
     }
 }
 
