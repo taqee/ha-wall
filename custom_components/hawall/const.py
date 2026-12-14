@@ -57,6 +57,7 @@ S_LIGHT = "light_level"
 S_SETTINGS = "app_settings"
 S_DASHBOARD = "dashboard"
 S_CHANNEL = "command_channel"
+S_APP_STARTED = "app_started"
 
 CLOCK_THEMES = ["auto", "midnight", "forest", "plum", "ember", "christmas"]
 KEEPALIVE_MODES = ["off", "screen_on", "always"]

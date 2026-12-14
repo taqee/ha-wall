@@ -12,9 +12,23 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 
-from .const import CONF_DEVICE_ID, CONF_ROOM, MOBILE_APP, S_CHANNEL, S_SETTINGS
+from .const import (
+    CONF_DEVICE_ID,
+    CONF_ROOM,
+    MOBILE_APP,
+    S_APP_STARTED,
+    S_CHANNEL,
+    S_SETTINGS,
+)
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def device_entry_ids(dev: dr.DeviceEntry) -> list[str]:
+    """Config entries of a device: one (config_entry_id) on newer HA, a set on older HA."""
+    if (one := getattr(dev, "config_entry_id", None)) is not None:
+        return [one]
+    return list(dev.config_entries)
 
 
 class Tablet:
@@ -56,7 +70,7 @@ class Tablet:
         return None
 
     def _mobile_entry_of(self, dev: dr.DeviceEntry) -> ConfigEntry | None:
-        for entry_id in dev.config_entries:
+        for entry_id in device_entry_ids(dev):
             e = self.hass.config_entries.async_get_entry(entry_id)
             if e is not None and e.domain == MOBILE_APP:
                 return e
@@ -98,8 +112,17 @@ class Tablet:
 
         Not the device's sw_version: mobile_app fills that with the Android version.
         """
+        from .releases import (
+            build_number,  # local import: releases imports nothing from here
+        )
+
         e = self._mobile_entry()
-        return e.data.get("app_version") if e else None
+        reg = e.data.get("app_version") if e else None
+        # The app also puts its version on the App Started sensor, in case its registration
+        # update didn't reach HA (then the registration keeps the old version).
+        st = self.state(S_APP_STARTED)
+        live = st.attributes.get("app_version") if st is not None else None
+        return max((v for v in (reg, live) if build_number(v) is not None), key=build_number, default=reg)
 
     @property
     def connected(self) -> bool:
