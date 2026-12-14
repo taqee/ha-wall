@@ -10,6 +10,11 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, async_
 WH = "abc123"
 
 
+def set_app_version(hass, dev, version):
+    ma = hass.config_entries.async_get_entry(next(iter(dev.config_entries)))
+    hass.config_entries.async_update_entry(ma, data={**ma.data, "app_version": version})
+
+
 class FakeNotify:
     def __init__(self): self.sent = []
     async def async_send_message(self, message="", **kw): self.sent.append((message, kw))
@@ -126,7 +131,8 @@ async def _setup(hass, dev, **opts):
 
 async def test_update_from_local_apk(hass, tablet, tmp_path):
     dev, fake = tablet
-    dr.async_get(hass).async_update_device(dev.id, sw_version="1.0.30")
+    dr.async_get(hass).async_update_device(dev.id, sw_version="17")  # Android version, must be ignored
+    set_app_version(hass, dev, "1.0.30")
     (tmp_path / "ha-wall-36.apk").write_bytes(b"x" * 200_000)
     from custom_components.hawall.releases import ReleaseChecker
     ReleaseChecker.get(hass).www = tmp_path
@@ -138,7 +144,8 @@ async def test_update_from_local_apk(hass, tablet, tmp_path):
     assert fake.sent[-1] == ("command_update", {"target": [WH], "data": {"url": "/local/ha-wall-36.apk"}})
     assert hass.states.get("update.wall_tablet_app").attributes["in_progress"] is True
     # tablet restarts and re-registers with the new version
-    dr.async_get(hass).async_update_device(dev.id, sw_version="1.0.36")
+    set_app_version(hass, dev, "1.0.36")
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=11))
     await hass.async_block_till_done()
     st = hass.states.get("update.wall_tablet_app")
     assert st.state == "off" and st.attributes["in_progress"] is False
@@ -146,7 +153,7 @@ async def test_update_from_local_apk(hass, tablet, tmp_path):
 
 async def test_update_from_github(hass, tablet, tmp_path, aioclient_mock):
     dev, fake = tablet
-    dr.async_get(hass).async_update_device(dev.id, sw_version="9")
+    set_app_version(hass, dev, "1.0.9")
     from custom_components.hawall.releases import ReleaseChecker
     ReleaseChecker.get(hass).www = tmp_path
     (tmp_path / "ha-wall-5.apk").write_bytes(b"old")
@@ -255,3 +262,24 @@ async def test_bad_token_is_visible(hass, tablet, tmp_path, aioclient_mock):
     st = hass.states.get("update.wall_tablet_app")
     assert "401" in st.attributes["release_summary"]
     assert aioclient_mock.mock_calls[0][3]["Authorization"] == "Bearer github_pat_bad"
+
+
+
+async def test_update_failure_reported_by_tablet(hass, tablet, tmp_path):
+    dev, fake = tablet
+    set_app_version(hass, dev, "1.0.30")
+    reg = er.async_get(hass)
+    reg.async_get_or_create("sensor", "mobile_app", f"{WH}_dashboard", suggested_object_id="kitchen_dashboard", device_id=dev.id)
+    hass.states.async_set("sensor.kitchen_dashboard", "loaded", {"url": "/", "update_result": ""})
+    (tmp_path / "ha-wall-44.apk").write_bytes(b"x" * 200_000)
+    from custom_components.hawall.releases import ReleaseChecker
+    ReleaseChecker.get(hass).www = tmp_path
+    await _setup(hass, dev)
+    await hass.services.async_call("update", "install", {"entity_id": "update.wall_tablet_app"}, blocking=True)
+    assert hass.states.get("update.wall_tablet_app").attributes["in_progress"] is True
+    hass.states.async_set("sensor.kitchen_dashboard", "loaded", {"url": "/", "update_result": "Update needs root (su), or the APK was rejected"})
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=11))
+    await hass.async_block_till_done()
+    st = hass.states.get("update.wall_tablet_app")
+    assert st.attributes["in_progress"] is False
+    assert "needs root" in st.attributes["release_summary"]

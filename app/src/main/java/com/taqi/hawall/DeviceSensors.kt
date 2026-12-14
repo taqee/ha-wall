@@ -170,7 +170,8 @@ object DeviceSensors {
                 .put("url", AppState.currentUrl)
                 .put("renderer_crashes", AppState.rendererCrashes)
                 .put("watchdog_reloads", AppState.watchdogReloads)
-                .put("ha_connected", AppState.haConnected),
+                .put("ha_connected", AppState.haConnected)
+                .put("update_result", AppState.updateResult),
         )
 
         // Ambient light, only if the tablet has the sensor.
