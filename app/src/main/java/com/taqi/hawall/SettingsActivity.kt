@@ -46,6 +46,10 @@ class SettingsActivity : Activity() {
     private lateinit var pipeline: EditText
     private lateinit var wakeOn2: CheckBox
     private lateinit var waveOn: CheckBox
+    private lateinit var clockOn: CheckBox
+    private lateinit var clockBri: EditText
+    private lateinit var nightFrom: EditText
+    private lateinit var nightTo: EditText
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -131,6 +135,18 @@ class SettingsActivity : Activity() {
         label("Screen off after N seconds without motion/touch (0 = never)")
         offAfter = field("120", prefs.screenOffSeconds.toString(), InputType.TYPE_CLASS_NUMBER)
 
+        clockOn = CheckBox(this).apply {
+            text = "When idle show a clock (otherwise turn the screen off)"
+            isChecked = prefs.idleClock
+        }
+        col.addView(clockOn)
+        label("Clock brightness 0–255")
+        clockBri = field("12", prefs.clockBrightness.toString(), InputType.TYPE_CLASS_NUMBER)
+        label("Night: screen fully off from (HH:mm, empty = never) — e.g. 22:00 on the bedroom tablet")
+        nightFrom = field("22:00", prefs.nightStart)
+        label("Night ends at (HH:mm)")
+        nightTo = field("07:00", prefs.nightEnd)
+
         fullOff = CheckBox(this).apply {
             text = "Real screen-off (Device Admin) — otherwise dim to black"
             isChecked = prefs.fullScreenOff
@@ -212,6 +228,10 @@ class SettingsActivity : Activity() {
         prefs.motionEnabled = motionOn.isChecked
         prefs.wakeOnMotion = wakeOn.isChecked
         prefs.waveWake = waveOn.isChecked
+        prefs.idleClock = clockOn.isChecked
+        prefs.clockBrightness = clockBri.text.toString().toIntOrNull() ?: 12
+        prefs.nightStart = nightFrom.text.toString()
+        prefs.nightEnd = nightTo.text.toString().ifBlank { "07:00" }
         prefs.fullScreenOff = fullOff.isChecked
         prefs.motionSensitivity = sens.text.toString().toIntOrNull() ?: 60
         prefs.screenOffSeconds = offAfter.text.toString().toIntOrNull() ?: 120

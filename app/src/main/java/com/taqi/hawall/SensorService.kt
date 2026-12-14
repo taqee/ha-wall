@@ -76,10 +76,15 @@ class SensorService : Service() {
                 scheduleSend(0)
             }
             val timeout = prefs.screenOffSeconds
-            if (timeout > 0 && ScreenController.isScreenOn(this@SensorService) &&
-                now - ScreenController.lastActivityAt > timeout * 1000L
-            ) {
-                ScreenController.off(this@SensorService)
+            val idle = timeout > 0 && now - ScreenController.lastActivityAt > timeout * 1000L
+            if (idle && ScreenController.isScreenOn(this@SensorService)) {
+                val kiosk = KioskActivity.current
+                when {
+                    // Night window (e.g. bedroom after 22:00): fully off, even from the clock.
+                    prefs.isNight -> { kiosk?.hideClock(); ScreenController.off(this@SensorService) }
+                    prefs.idleClock && kiosk != null -> if (!AppState.clockShown) kiosk.showClock()
+                    else -> ScreenController.off(this@SensorService)
+                }
             }
             main.postDelayed(this, 2_000)
         }
@@ -141,7 +146,7 @@ class SensorService : Service() {
         light = LightMonitor(
             this,
             waveEnabled = { prefs.waveWake },
-            screenOff = { !ScreenController.isScreenOn(this) },
+            screenOff = { !prefs.isNight && (!ScreenController.isScreenOn(this) || AppState.clockShown) },
             onWave = { main.post { onWave() } },
             onSignificantChange = { main.post { scheduleSend(500) } },
         ).also { it.start() }
@@ -168,7 +173,9 @@ class SensorService : Service() {
             ScreenController.touch()
             // Wake the radio right away so it's awake by the time the user touches the screen.
             updateKeepAlive(forceOn = true)
-            if (prefs.wakeOnMotion && !ScreenController.isScreenOn(this)) ScreenController.wake(this)
+            if (prefs.wakeOnMotion && !prefs.isNight &&
+                (!ScreenController.isScreenOn(this) || AppState.clockShown)
+            ) ScreenController.wake(this)
             if (!wasMotion) scheduleSend(0)
         }
     }
@@ -209,6 +216,22 @@ class SensorService : Service() {
             "command_assist" -> {
                 ScreenController.wake(this)
                 main.postDelayed({ KioskActivity.current?.startAssist() ?: Assist.pushToTalk() }, 500)
+            }
+            "command_clock_text" -> {
+                // data.text, e.g. "22° غائم" from a weather automation. Empty clears it.
+                AppState.clockText = data?.optString("text").orEmpty()
+                KioskActivity.current?.refreshClock()
+            }
+            "command_clock" -> {
+                // data.mode: "clock" (idle shows the clock) or "off" (idle turns the screen off)
+                prefs.idleClock = data?.optString("mode") != "off"
+            }
+            "command_night" -> {
+                // data.start / data.end "HH:mm"; start "" turns the night window off
+                data?.let {
+                    if (it.has("start")) prefs.nightStart = it.optString("start")
+                    if (it.has("end")) prefs.nightEnd = it.optString("end")
+                }
             }
             "command_reboot" -> io.execute {
                 if (!Root.run("svc power reboot || reboot")) toast("Reboot needs root (su)")

@@ -31,6 +31,11 @@ object AppState {
     /** Ambient light in lux, null until the light sensor reports (or if there is none). */
     @Volatile var lux: Float? = null
 
+    /** True while the idle clock covers the dashboard. */
+    @Volatile var clockShown = false
+    /** Extra line under the clock, set by HA (command_clock_text), e.g. the weather. */
+    @Volatile var clockText = ""
+
     /** Wall-clock time this app process started. */
     val appStartedAt = System.currentTimeMillis()
 
@@ -85,6 +90,7 @@ object ScreenController {
             val kiosk = KioskActivity.current
             if (kiosk != null) {
                 kiosk.setDimmed(false)
+                kiosk.hideClock()
             }
             try {
                 app.startActivity(

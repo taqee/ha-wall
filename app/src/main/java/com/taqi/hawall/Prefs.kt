@@ -57,6 +57,40 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("motion_enabled", true)
         set(v) = sp.edit().putBoolean("motion_enabled", v).apply()
 
+    /** When idle: true = show the clock (dimmed), false = turn the screen off. */
+    var idleClock: Boolean
+        get() = sp.getBoolean("idle_clock", true)
+        set(v) = sp.edit().putBoolean("idle_clock", v).apply()
+
+    /** Window brightness while the clock shows, 0..255. */
+    var clockBrightness: Int
+        get() = sp.getInt("clock_brightness", 12)
+        set(v) = sp.edit().putInt("clock_brightness", v.coerceIn(0, 255)).apply()
+
+    /** Night window "HH:mm" .. "HH:mm" (may wrap midnight). Inside it, idle = screen fully off and
+     *  motion / hand wave don't wake it. Empty start = no night window. */
+    var nightStart: String
+        get() = sp.getString("night_start", "")!!
+        set(v) = sp.edit().putString("night_start", v.trim()).apply()
+    var nightEnd: String
+        get() = sp.getString("night_end", "07:00")!!
+        set(v) = sp.edit().putString("night_end", v.trim()).apply()
+
+    val isNight: Boolean
+        get() {
+            val a = minutes(nightStart) ?: return false
+            val b = minutes(nightEnd) ?: return false
+            val c = java.util.Calendar.getInstance()
+            val now = c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE)
+            return if (a <= b) now in a until b else now >= a || now < b
+        }
+
+    private fun minutes(t: String): Int? {
+        val p = t.split(":"); if (p.size != 2) return null
+        val h = p[0].toIntOrNull() ?: return null; val m = p[1].toIntOrNull() ?: return null
+        return if (h in 0..23 && m in 0..59) h * 60 + m else null
+    }
+
     /** Wake the screen when a hand passes over the light sensor (sharp dip that recovers within ~1 s). */
     var waveWake: Boolean
         get() = sp.getBoolean("wave_wake", true)

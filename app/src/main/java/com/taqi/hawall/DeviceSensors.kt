@@ -138,6 +138,8 @@ object DeviceSensors {
             deviceClass = "power",
             attributes = JSONObject()
                 .put("dimmed", AppState.dimmed)
+                .put("clock", AppState.clockShown)
+                .put("night", Prefs(context).isNight)
                 .put("full_off_available", ScreenController.isAdminActive(context)),
         )
         list += Sensor(

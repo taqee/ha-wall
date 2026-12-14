@@ -49,6 +49,7 @@ class KioskActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var dimOverlay: View
     private var webView: WebView? = null
+    private var clock: ClockView? = null
     private val imageCache by lazy { ImageCache(this) }
     @Volatile private var haUrl = ""
     private var micButton: android.widget.ImageButton? = null
@@ -140,10 +141,30 @@ class KioskActivity : Activity() {
         if (!dim) ScreenController.touch()
     }
 
+    fun showClock() {
+        val c = clock ?: return
+        AppState.clockShown = true
+        c.visibility = View.VISIBLE
+        applyBrightness()
+        AppState.changed()
+    }
+
+    fun hideClock() {
+        val c = clock ?: return
+        if (!AppState.clockShown) return
+        AppState.clockShown = false
+        c.visibility = View.GONE
+        applyBrightness()
+        AppState.changed()
+    }
+
+    fun refreshClock() { clock?.invalidate() }
+
     fun applyBrightness() {
         val lp = window.attributes
         lp.screenBrightness = when {
             AppState.dimmed -> 0f
+            AppState.clockShown -> (prefs.clockBrightness / 255f).coerceIn(0.004f, 1f)
             prefs.brightness < 0 -> WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
             else -> (prefs.brightness / 255f).coerceIn(0.01f, 1f)
         }
@@ -247,6 +268,13 @@ class KioskActivity : Activity() {
             true
         }
         root.addView(corner, FrameLayout.LayoutParams(size, size, Gravity.BOTTOM or Gravity.END))
+
+        // Idle clock: above the page and the dim overlay, under the hot-corner / mic.
+        clock = ClockView(this).apply {
+            visibility = View.GONE
+            setOnClickListener { hideClock(); ScreenController.touch() }
+        }
+        root.addView(clock, root.indexOfChild(corner), FrameLayout.LayoutParams(MATCH, MATCH))
 
         if (prefs.assistButton) addAssistButton(size)
         Assist.init(this)
