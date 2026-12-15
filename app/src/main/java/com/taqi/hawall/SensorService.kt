@@ -76,7 +76,14 @@ class SensorService : Service() {
                 scheduleSend(0)
             }
             // Child lock: engage after a minute without touch, even if the screen never goes off.
-            if (prefs.pinLock && now - ScreenController.lastActivityAt > PIN_IDLE_MS) KioskActivity.current?.lock()
+            // With the idle clock on, show the clock (it locks underneath; a tap on it brings the keypad)
+            // rather than leaving the keypad up on the wall.
+            if (prefs.pinLock && now - ScreenController.lastActivityAt > PIN_IDLE_MS) {
+                val kiosk = KioskActivity.current
+                if (prefs.idleClock && !prefs.isNight && kiosk != null &&
+                    !AppState.clockShown && ScreenController.isScreenOn(this@SensorService)
+                ) kiosk.showClock() else kiosk?.lock()
+            }
             val timeout = prefs.screenOffSeconds
             val idle = timeout > 0 && now - ScreenController.lastActivityAt > timeout * 1000L
             if (idle && ScreenController.isScreenOn(this@SensorService)) {
