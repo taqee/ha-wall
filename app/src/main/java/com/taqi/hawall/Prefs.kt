@@ -174,6 +174,16 @@ class Prefs(context: Context) {
         get() = sp.getString("assist_pipeline", "")!!.trim()
         set(v) = sp.edit().putString("assist_pipeline", v.trim()).apply()
 
+    /** Child lock: a 2-digit code is needed to use the dashboard after idle / clock / screen-off. Off by default. */
+    var pinLock: Boolean
+        get() = sp.getBoolean("pin_lock", false)
+        set(v) = sp.edit().putBoolean("pin_lock", v).apply()
+
+    /** Exactly 2 digits, e.g. "47". */
+    var pinCode: String
+        get() = sp.getString("pin_code", "")!!
+        set(v) = sp.edit().putString("pin_code", v.trim()).apply()
+
     val isConfigured: Boolean get() = haUrl.startsWith("http")
 
     val startUrl: String

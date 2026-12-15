@@ -115,6 +115,7 @@ object ScreenController {
         main.post {
             val app = ctx.applicationContext
             val prefs = Prefs(app)
+            KioskActivity.current?.lock()
             if (prefs.fullScreenOff && isAdminActive(app)) {
                 val dpm = app.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
                 try {
