@@ -34,6 +34,7 @@
 | Light Level | lx من حساس الإضاءة (إذا موجود). يتحدث فوراً إذا الإضاءة تغيّرت أكثر من 30٪، وبحد أقصى مرة كل 30 ثانية |
 | Memory Free | الرام الفاضي بالـ MB. attributes: `total_mb`، `low_memory` |
 | Thermal Status | none / light / moderate / severe / critical… (حالة الحرارة والـ throttling). attribute `headroom` |
+| App Health | عدد مرات التعليق. attributes: `main_hangs` (واجهة التطبيق علكت أكثر من 5 ثواني، و`last_hang_where` وين علكت)، `renderer_hangs` (صفحة الداشبورد ما ترد؛ إذا بقت 20 ثانية تنقتل وتنبني من جديد، `renderer_killed`)، `memory_pressure`، `last_exit` + `last_exit_detail` (ليش التطبيق طفى آخر مرة: anr / low_memory / crash… وياه الـ trace)، `last_crash`. تصفّر بـ `command_health_reset` |
 | Last Boot | timestamp آخر تشغيل للجهاز |
 | App Started | timestamp آخر تشغيل للتطبيق (يكشف الـ crash أو التحديث) |
 

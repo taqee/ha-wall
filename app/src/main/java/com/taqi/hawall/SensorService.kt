@@ -263,6 +263,7 @@ class SensorService : Service() {
                     if (it.has("end")) prefs.nightEnd = it.optString("end")
                 }
             }
+            "command_health_reset" -> { Health.reset(); scheduleSend(300) }
             "command_reboot" -> io.execute {
                 if (!Root.run("svc power reboot || reboot")) toast("Reboot needs root (su)")
             }

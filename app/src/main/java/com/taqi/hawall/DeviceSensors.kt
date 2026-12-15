@@ -174,6 +174,14 @@ object DeviceSensors {
                 .put("update_result", AppState.updateResult),
         )
 
+        // Hangs / crashes / why the app last died, see Health.
+        list += Sensor(
+            uniqueId = "app_health", name = "App Health", type = "sensor",
+            state = Health.hangCount(), icon = "mdi:heart-pulse",
+            entityCategory = "diagnostic",
+            attributes = Health.attributes(),
+        )
+
         // Ambient light, only if the tablet has the sensor.
         if (hasLightSensor(context)) {
             list += Sensor(
