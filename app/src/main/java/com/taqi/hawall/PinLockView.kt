@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.os.SystemClock
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -16,16 +15,13 @@ import android.widget.TextView
 /**
  * Child lock: a full-screen 2-digit keypad over the dashboard. Built only when the lock is on
  * (Settings → "PIN lock"), so it costs nothing on tablets that don't use it.
- *
- * After 5 wrong codes in a row the keypad waits 30 s, so random tapping can't find the code quickly.
+ * Unlimited attempts: a wrong code just shakes and clears.
  */
 class PinLockView(context: Context, private val onUnlock: () -> Unit) : FrameLayout(context) {
 
     private val dots = TextView(context)
     private val title = TextView(context)
     private var entered = ""
-    private var wrong = 0
-    private var blockedUntil = 0L
     private val col = LinearLayout(context)
 
     init {
@@ -90,30 +86,19 @@ class PinLockView(context: Context, private val onUnlock: () -> Unit) : FrameLay
 
     private fun press(k: String) {
         ScreenController.touch()
-        val now = SystemClock.elapsedRealtime()
-        if (now < blockedUntil) return
         if (k == "⌫") { entered = entered.dropLast(1); render(); return }
         if (entered.length >= 2) return
         entered += k
         render()
         if (entered.length < 2) return
         if (entered == Prefs(context).pinCode) {
-            wrong = 0
             entered = ""
             render()
             onUnlock()
         } else {
-            wrong++
             entered = ""
-            if (wrong >= MAX_WRONG) {
-                wrong = 0
-                blockedUntil = now + BLOCK_MS
-                title.text = WAIT
-                postDelayed({ title.text = PROMPT }, BLOCK_MS)
-            } else {
-                title.text = WRONG
-                postDelayed({ if (SystemClock.elapsedRealtime() >= blockedUntil) title.text = PROMPT }, 1_200)
-            }
+            title.text = WRONG
+            postDelayed({ title.text = PROMPT }, 1_200)
             col.animate().translationX(dp(12).toFloat()).setDuration(50).withEndAction {
                 col.animate().translationX(0f).setDuration(50).start()
             }.start()
@@ -128,10 +113,7 @@ class PinLockView(context: Context, private val onUnlock: () -> Unit) : FrameLay
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
     companion object {
-        private const val MAX_WRONG = 5
-        private const val BLOCK_MS = 30_000L
         private const val PROMPT = "أدخل الرمز"
         private const val WRONG = "رمز غلط"
-        private const val WAIT = "انتظر ٣٠ ثانية"
     }
 }
