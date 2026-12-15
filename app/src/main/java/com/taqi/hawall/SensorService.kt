@@ -75,6 +75,8 @@ class SensorService : Service() {
                 AppState.motion = false
                 scheduleSend(0)
             }
+            // Child lock: engage after a minute without touch, even if the screen never goes off.
+            if (prefs.pinLock && now - ScreenController.lastActivityAt > PIN_IDLE_MS) KioskActivity.current?.lock()
             val timeout = prefs.screenOffSeconds
             val idle = timeout > 0 && now - ScreenController.lastActivityAt > timeout * 1000L
             if (idle && ScreenController.isScreenOn(this@SensorService)) {
@@ -464,6 +466,7 @@ class SensorService : Service() {
         private const val TAG = "SensorService"
         private const val CHANNEL = "hawall"
         private const val NOTIF_ID = 1
+        private const val PIN_IDLE_MS = 60_000L
         private const val MOTION_HOLD_MS = 30_000L
         const val ACTION_PUSH_NOW = "com.taqi.hawall.PUSH_NOW"
 

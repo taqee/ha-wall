@@ -50,6 +50,9 @@ class KioskActivity : Activity() {
     private lateinit var dimOverlay: View
     private var webView: WebView? = null
     private var clock: ClockView? = null
+    private var pinLock: PinLockView? = null
+    /** True while the child lock is engaged (keypad shows whenever the clock isn't covering it). */
+    private var locked = false
     private val imageCache by lazy { ImageCache(this) }
     @Volatile private var haUrl = ""
     private var micButton: android.widget.ImageButton? = null
@@ -85,6 +88,7 @@ class KioskActivity : Activity() {
         applyWindowFlags()
         askCameraPermissionIfNeeded()
         createWebView()
+        lock()
         load(prefs.startUrl)
         watchNetwork()
         schedulePeriodicReload()
@@ -161,13 +165,14 @@ class KioskActivity : Activity() {
         AppState.dimmed = dim
         dimOverlay.visibility = if (dim) View.VISIBLE else View.GONE
         applyBrightness()
-        if (!dim) ScreenController.touch()
+        if (dim) lock() else ScreenController.touch()
     }
 
     fun showClock() {
         val c = clock ?: return
         AppState.clockShown = true
         c.visibility = View.VISIBLE
+        lock()
         applyBrightness()
         AppState.changed()
     }
@@ -177,14 +182,45 @@ class KioskActivity : Activity() {
         if (!AppState.clockShown) return
         AppState.clockShown = false
         c.visibility = View.GONE
+        updateLockView()
         applyBrightness()
         AppState.changed()
+    }
+
+    // ---------------------------------------------------------------- child lock (2-digit code)
+
+    /** Engages the lock if it's on in Settings. Called on start, idle, clock, dim and screen-off. */
+    fun lock() {
+        if (!prefs.pinLock || prefs.pinCode.length != 2) {
+            if (locked) { locked = false; updateLockView() }
+            return
+        }
+        if (!locked) pinLock?.reset()
+        locked = true
+        updateLockView()
+    }
+
+    private fun unlock() {
+        locked = false
+        updateLockView()
+        ScreenController.touch()
+    }
+
+    private fun updateLockView() {
+        if (!locked) { pinLock?.visibility = View.GONE; return }
+        val v = pinLock ?: PinLockView(this) { unlock() }.also {
+            // On top of everything (page, clock, mic, settings hot-corner).
+            root.addView(it, FrameLayout.LayoutParams(MATCH, MATCH))
+            pinLock = it
+        }
+        v.visibility = if (AppState.clockShown) View.GONE else View.VISIBLE
     }
 
     fun refreshClock() { clock?.restart() }
 
     /** After command_setting: window flags and the periodic reload follow the new values. */
     fun applySettings() {
+        lock()
         applyWindowFlags()
         schedulePeriodicReload()
     }

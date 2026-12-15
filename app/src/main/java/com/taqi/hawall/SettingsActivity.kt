@@ -52,6 +52,8 @@ class SettingsActivity : Activity() {
     private lateinit var snowOn: CheckBox
     private lateinit var nightFrom: EditText
     private lateinit var nightTo: EditText
+    private lateinit var pinOn: CheckBox
+    private lateinit var pin: EditText
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -108,6 +110,16 @@ class SettingsActivity : Activity() {
 
         keepOn = CheckBox(this).apply { text = "Keep screen on"; isChecked = prefs.keepScreenOn }
         col.addView(keepOn)
+
+        col.addView(TextView(this).apply { text = "Child lock"; textSize = 18f; setPadding(0, pad * 2, 0, 0) })
+        pinOn = CheckBox(this).apply {
+            text = "PIN lock: a 2-digit code opens the dashboard (after 1 min idle, the clock or screen-off)"
+            isChecked = prefs.pinLock
+        }
+        col.addView(pinOn)
+        label("Code (2 digits)")
+        pin = field("47", prefs.pinCode, InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD)
+        pin.filters = arrayOf(android.text.InputFilter.LengthFilter(2))
 
         col.addView(TextView(this).apply { text = "Voice (Assist)"; textSize = 18f; setPadding(0, pad * 2, 0, 0) })
         assistOn = CheckBox(this).apply { text = "Mic button (bottom-left) → Home Assistant Assist"; isChecked = prefs.assistButton }
@@ -225,6 +237,11 @@ class SettingsActivity : Activity() {
             status.text = "URL must start with http:// or https://"
             return
         }
+        val code = pin.text.toString().trim()
+        if (pinOn.isChecked && !(code.length == 2 && code.all { it.isDigit() })) {
+            status.text = "PIN lock: the code must be exactly 2 digits"
+            return
+        }
         // A different server or token means a different HA instance/user: start clean.
         if (newUrl != prefs.haUrl || token.text.toString().trim() != prefs.token) prefs.clearRegistration()
 
@@ -235,6 +252,8 @@ class SettingsActivity : Activity() {
         prefs.reloadHours = reload.text.toString().toIntOrNull() ?: 12
         prefs.heartbeatMinutes = heartbeat.text.toString().toIntOrNull() ?: 5
         prefs.keepScreenOn = keepOn.isChecked
+        prefs.pinCode = code
+        prefs.pinLock = pinOn.isChecked
         prefs.keepAliveMode = keepAliveSel.selectedItemPosition
         prefs.fontPercent = font.text.toString().toIntOrNull() ?: 100
         prefs.zoomPercent = zoom.text.toString().toIntOrNull() ?: 100
