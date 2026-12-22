@@ -154,7 +154,7 @@ ha/automations/*.yaml     أتمتة الشحن للتابلتات الثلاث
 
 ## 6) البناء والتوقيع (GitHub Actions)
 
-- كل push على `main` يبني APK تلقائياً → **Actions ← آخر run ← Artifacts ← ha-wall-apk** (`ha-wall-<run>.apk`).
+- كل push على `main` يبني APK تلقائياً → **Releases ← `build-<run>`** (`ha-wall-<run>.apk`). نسخ الـ PR بالـ Artifacts لمدة 3 أيام.
 - أدوات البناء: **AGP 9.1.1 / Gradle 9.3.1 / compileSdk 37 / Kotlin 2.4.20 (built-in Kotlin) / JDK 17**، runner `ubuntu-24.04` (فيه Android SDK جاهز).
 - `minSdk = 26` (`onRenderProcessGone` يحتاج أندرويد 8).
 - `targetSdk = 33` (مقصود): 35/36 يجيب حد 6 ساعات يومياً لـ dataSync foreground service ومنع تشغيله من الـ boot (أندرويد 15)، وفرض edge-to-edge، وتجاهل قفل الاتجاه على التابلتات (أندرويد 16). ولا وحدة تفيد kiosk منصّب يدوياً.
