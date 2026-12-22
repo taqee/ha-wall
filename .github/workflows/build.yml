@@ -53,10 +53,15 @@ jobs:
           cp app/build/outputs/apk/release/*.apk out/ha-wall-${GITHUB_RUN_NUMBER}.apk
           ls -la out
 
-      - uses: actions/upload-artifact@v4
+      # Main builds and v* tags are published as releases below, so an artifact would only
+      # duplicate the APK. Other builds keep theirs for a few days (the default is 90).
+      - name: Upload APK (builds without a release)
+        if: github.event_name != 'push'
+        uses: actions/upload-artifact@v4
         with:
           name: ha-wall-apk
           path: out/*.apk
+          retention-days: 3
 
       - name: Release (on tags)
         if: startsWith(github.ref, 'refs/tags/v')

@@ -41,7 +41,7 @@
 
 ## 1) البناء (بدون Android Studio)
 1. ارفع المجلد لريبو GitHub (private عادي).
-2. GitHub Actions يبني الـ APK تلقائياً. تلقاه بـ **Actions ← آخر run ← Artifacts ← ha-wall-apk**.
+2. GitHub Actions يبني الـ APK تلقائياً. نسخ `main` تلقاها بـ **Releases** (`build-<run>`)، ونسخ الـ PR بـ **Actions ← الـ run ← Artifacts** لمدة 3 أيام.
 3. **التوقيع:** مفتاح التوقيع موجود بـ `keystore/hawall-release.jks` (الريبو private). ضيف باسورده كـ secret باسم `KEYSTORE_PASSWORD` من **Settings ← Secrets and variables ← Actions**. بدونه، كل build ينوقّع بمفتاح debug مؤقت، والتحديث ما ينثبت فوك النسخة القديمة.
 
 > أو افتحه بـ Android Studio وسوّي Build ← Generate APK.
