@@ -20,7 +20,6 @@ CONF_LIGHTS = "lights"
 CONF_SWITCHES = "switches"
 CONF_OFFLINE_MINUTES = "offline_minutes"
 CONF_ALERT_NOTIFY = "alert_notify"
-CONF_GITHUB_TOKEN = "github_token"
 CONF_DOORBELL_SENSOR = "doorbell_sensor"
 CONF_DOORBELL_CAMERA = "doorbell_camera"
 CONF_DOORBELL_PATH = "doorbell_path"
@@ -60,6 +59,7 @@ S_CHANNEL = "command_channel"
 S_APP_STARTED = "app_started"
 
 CLOCK_THEMES = ["auto", "midnight", "forest", "plum", "ember", "christmas"]
+CLOCK_LANGUAGES = ["en", "ar"]
 KEEPALIVE_MODES = ["off", "screen_on", "always"]
 
 SERVICE_COMMAND = "command"

@@ -1,7 +1,7 @@
-"""Finds the newest HA Wall APK: GitHub releases (private repo, token) and /config/www/ha-wall-<build>.apk.
+"""Finds the newest HA Wall APK: GitHub releases and /config/www/ha-wall-<build>.apk.
 
-CI publishes every main build as release "build-<N>" with asset ha-wall-<N>.apk, and the app's
-versionName is "1.0.<N>". One shared, cached checker serves all tablets.
+CI publishes release "1.0.<N>" (older ones: "build-<N>") with asset ha-wall-<N>.apk, and the
+app's versionName is "1.0.<N>". One shared, cached checker serves all tablets.
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .const import CONF_GITHUB_TOKEN, DOMAIN, GITHUB_REPO
+from .const import DOMAIN, GITHUB_REPO
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -34,15 +34,6 @@ def build_number(version: str | None) -> int | None:
     return int(nums[-1]) if nums else None
 
 
-def clean_token(raw: str | None) -> str | None:
-    """Tolerate a pasted 'Bearer xxx' / 'token xxx', quotes or spaces."""
-    tok = (raw or "").strip().strip("'\"").strip()
-    for prefix in ("Bearer ", "bearer ", "token ", "Token "):
-        tok = tok.removeprefix(prefix)
-    tok = tok.strip()
-    return tok or None
-
-
 def version_name(build: int) -> str:
     return f"1.0.{build}"
 
@@ -51,7 +42,7 @@ def version_name(build: int) -> str:
 class Latest:
     build: int
     source: str  # "github" or "local"
-    asset_url: str | None = None  # GitHub API asset URL
+    asset_url: str | None = None
     notes_url: str | None = None
 
 
@@ -70,15 +61,6 @@ class ReleaseChecker:
             store["releases"] = ReleaseChecker(hass)
         return store["releases"]
 
-    def invalidate(self) -> None:
-        self._cache = None
-
-    def _token(self) -> str | None:
-        for entry in self.hass.config_entries.async_entries(DOMAIN):
-            if tok := clean_token(entry.options.get(CONF_GITHUB_TOKEN)):
-                return tok
-        return None
-
     # ---------- local files ----------
 
     def _local_builds(self) -> dict[int, Path]:
@@ -94,30 +76,25 @@ class ReleaseChecker:
 
     # ---------- GitHub ----------
 
-    async def _github_latest(self, token: str) -> Latest | None:
+    async def _github_latest(self) -> Latest | None:
         session = async_get_clientsession(self.hass)
         async with session.get(
             f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest",
-            headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"},
+            headers={"Accept": "application/vnd.github+json"},
             timeout=aiohttp.ClientTimeout(total=20),
         ) as resp:
             if resp.status == 404:
-                # No releases yet, or a fine-grained token without access to this repo.
-                self.last_error = f"No release visible on {GITHUB_REPO} (HTTP 404): check the token's repository access"
+                self.last_error = f"No release found on {GITHUB_REPO}"
                 return None
-            if resp.status in (401, 403):
-                raise HomeAssistantError(
-                    f"GitHub token rejected (HTTP {resp.status}): expired, revoked or mistyped"
-                    if resp.status == 401
-                    else f"GitHub refused (HTTP {resp.status}): token needs Contents read on {GITHUB_REPO}"
-                )
+            if resp.status in (403, 429):
+                raise HomeAssistantError(f"GitHub rate limit reached (HTTP {resp.status}), trying again later")
             resp.raise_for_status()
             rel = await resp.json()
         build = build_number(rel.get("tag_name"))
         apk = next((a for a in rel.get("assets", []) if a.get("name", "").endswith(".apk")), None)
         if build is None or apk is None:
             return None
-        return Latest(build, "github", apk["url"], rel.get("html_url"))
+        return Latest(build, "github", apk["browser_download_url"], rel.get("html_url"))
 
     async def latest(self, force: bool = False) -> Latest | None:
         async with self._lock:
@@ -128,14 +105,14 @@ class ReleaseChecker:
             if local:
                 best = Latest(max(local), "local")
             self.last_error = None
-            if token := self._token():
-                try:
-                    gh = await self._github_latest(token)
-                    if gh and (best is None or gh.build > best.build):
-                        best = gh
-                except (aiohttp.ClientError, TimeoutError, HomeAssistantError) as err:
-                    self.last_error = str(err)
-                    _LOGGER.warning("HA Wall: checking GitHub releases failed: %s", err)
+            try:
+                gh = await self._github_latest()
+                if gh and (best is None or gh.build > best.build):
+                    best = gh
+            except (aiohttp.ClientError, TimeoutError, HomeAssistantError) as err:
+                self.last_error = str(err) or type(err).__name__
+                # Normal for a Home Assistant without internet access, so not a warning.
+                _LOGGER.debug("Checking GitHub releases failed: %s", err)
             self._cache = (time.monotonic(), best)
             return best
 
@@ -147,28 +124,10 @@ class ReleaseChecker:
             if not exists:
                 if latest.source != "github" or not latest.asset_url:
                     raise HomeAssistantError(f"{path.name} not found in /config/www")
-                token = self._token()
-                if not token:
-                    raise HomeAssistantError("No GitHub token set")
                 session = async_get_clientsession(self.hass)
-                timeout = aiohttp.ClientTimeout(total=300)
-                # GitHub answers with a redirect to a signed storage URL that must NOT get the token.
-                async with session.get(
-                    latest.asset_url,
-                    headers={"Authorization": f"Bearer {token}", "Accept": "application/octet-stream"},
-                    timeout=timeout,
-                    allow_redirects=False,
-                ) as resp:
-                    if resp.status in (301, 302, 303, 307, 308):
-                        location = resp.headers["Location"]
-                        data = None
-                    else:
-                        resp.raise_for_status()
-                        location, data = None, await resp.read()
-                if location:
-                    async with session.get(location, timeout=timeout) as resp:
-                        resp.raise_for_status()
-                        data = await resp.read()
+                async with session.get(latest.asset_url, timeout=aiohttp.ClientTimeout(total=300)) as resp:
+                    resp.raise_for_status()
+                    data = await resp.read()
                 if len(data) < 100_000:
                     raise HomeAssistantError(f"Downloaded APK too small ({len(data)} bytes)")
                 await self.hass.async_add_executor_job(self._store, path, data)

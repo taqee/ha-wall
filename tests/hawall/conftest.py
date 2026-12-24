@@ -19,3 +19,15 @@ _cc.__path__.append(str(Path(__file__).resolve().parents[2] / "custom_components
 @pytest.fixture(autouse=True)
 def auto_enable_custom_integrations(enable_custom_integrations):
     yield
+
+
+@pytest.fixture(autouse=True)
+def no_github(request, monkeypatch):
+    """No release on GitHub, unless the test mocks the HTTP calls itself."""
+    if "aioclient_mock" not in request.fixturenames:
+        from custom_components.hawall.releases import ReleaseChecker
+
+        async def none(self):
+            return None
+
+        monkeypatch.setattr(ReleaseChecker, "_github_latest", none)

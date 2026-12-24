@@ -1,6 +1,6 @@
 """Background logic per tablet: charging 20-80, auto brightness, clock cards, offline alert.
 
-Replaces the YAML automations in ha/. Each part runs only when its option is on.
+Each part runs only when its option is on.
 """
 
 from __future__ import annotations
@@ -52,29 +52,13 @@ from .const import (
     S_LIGHT,
 )
 from .tablet import Tablet
+from .texts import condition
 
 _LOGGER = logging.getLogger(__name__)
 
 BAD = ("unavailable", "unknown")
 STALE_SECONDS = 900  # app heartbeat is 5 min; 15 min silent = off / not reporting
 
-COND_AR = {
-    "sunny": "صافي",
-    "clear-night": "صافي",
-    "partlycloudy": "غائم جزئياً",
-    "cloudy": "غائم",
-    "rainy": "ممطر",
-    "pouring": "مطر غزير",
-    "lightning": "رعد",
-    "lightning-rainy": "عواصف رعدية",
-    "snowy": "ثلج",
-    "snowy-rainy": "ثلج ومطر",
-    "fog": "ضباب",
-    "windy": "رياح",
-    "windy-variant": "رياح",
-    "hail": "حالوب",
-    "exceptional": "طقس غير عادي",
-}
 # Default switch pool skips tablet relays and settings-type switches (same as the old YAML).
 SWITCH_SKIP = re.compile(r"tablet_relay|display|alarm|brightness|enable|sync|_p_\d")
 CLOCK_SWITCH_LABEL = "clock_switch"
@@ -267,11 +251,11 @@ class TabletLogic:
         if (w := self.opt(CONF_WEATHER)) and (ws := self.hass.states.get(w)) and ws.state not in BAD:
             temp = ws.attributes.get("temperature")
             hum = ws.attributes.get("humidity")
-            sub = COND_AR.get(ws.state, ws.state)
+            sub = condition(self.t.language, ws.state)
             if isinstance(hum, (int, float)):
-                sub += f" · الرطوبة {round(hum)}%"
+                sub += " · " + self.t.text("humidity", n=round(hum))
             cards.append({
-                "title": "الطقس",
+                "title": self.t.text("weather"),
                 "value": str(round(temp)) if isinstance(temp, (int, float)) else "—",
                 "unit": "°",
                 "sub": sub,
@@ -282,11 +266,11 @@ class TabletLogic:
         h = _num(self.hass.states.get(self.opt(CONF_HUMIDITY))) if self.opt(CONF_HUMIDITY) else None
         if self.opt(CONF_TEMPERATURE) or self.opt(CONF_HUMIDITY):
             cards.append({
-                "title": "داخل البيت",
+                "title": self.t.text("indoors"),
                 "value": str(round(t)) if t is not None else "—",
                 "unit": "°",
                 "extra": f"{round(h)}%" if h is not None else "",
-                "sub": f"{self.t.room} · الحرارة والرطوبة",
+                "sub": f"{self.t.room} · " + self.t.text("temp_hum"),
                 "icon": "home",
             })
 
@@ -295,9 +279,9 @@ class TabletLogic:
         switches_on = sum(1 for e in self._switch_pool() if self.hass.states.is_state(e, STATE_ON))
         total = lights_on + switches_on
         cards.append({
-            "title": "الإضاءة والسويجات",
-            "value": f"{total} شغّالة" if total else "كلها طافية",
-            "sub": f"{lights_on} مصابيح · {switches_on} سويج",
+            "title": self.t.text("lights_switches"),
+            "value": self.t.text("n_on", n=total) if total else self.t.text("all_off"),
+            "sub": self.t.text("counts", lights=lights_on, switches=switches_on),
             "icon": "bulb",
         })
         return cards
@@ -322,22 +306,21 @@ class TabletLogic:
         limit = int(self.opt(CONF_OFFLINE_MINUTES)) * 60
         age = _age(self.t.state(S_BATTERY))
         nid = f"hawall_offline_{self.t.entry.entry_id}"
-        who = f"تابلت {self.t.room}"
         if not self._offline and age > limit:
             self._offline = True
-            mins = int(self.opt(CONF_OFFLINE_MINUTES))
+            title = self.t.text("offline_title", room=self.t.room)
+            message = self.t.text("offline_message", n=int(self.opt(CONF_OFFLINE_MINUTES)))
             await self.hass.services.async_call(
                 "persistent_notification", "create",
-                {"notification_id": nid, "title": f"{who} طافي",
-                 "message": f"ما بعث بيانات من {mins} دقيقة. شيك على الكهرباء أو الواي فاي."},
+                {"notification_id": nid, "title": title, "message": message},
             )
-            await self._notify_phone(f"{who} طافي", f"ما بعث بيانات من {mins} دقيقة.")
+            await self._notify_phone(title, message)
         elif self._offline and age < limit:
             self._offline = False
             await self.hass.services.async_call(
                 "persistent_notification", "dismiss", {"notification_id": nid}
             )
-            await self._notify_phone(None, f"{who} رجع يشتغل ✅")
+            await self._notify_phone(None, self.t.text("online", room=self.t.room))
 
     async def _notify_phone(self, title: str | None, message: str) -> None:
         svc = (self.opt(CONF_ALERT_NOTIFY) or "").strip()

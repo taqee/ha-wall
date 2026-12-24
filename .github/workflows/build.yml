@@ -3,7 +3,8 @@ name: Build APK
 on:
   push:
     branches: [ main ]
-    tags: [ 'v*' ]
+    # Every run on main publishes a release that HACS and the tablets offer as an update.
+    paths: [ 'app/**', 'custom_components/**', '*.gradle.kts', 'gradle.properties', '.github/workflows/build.yml' ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
@@ -16,6 +17,9 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+      KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+      # Must always grow: Android refuses an APK with a lower versionCode.
+      BUILD_NUMBER: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
 
@@ -28,11 +32,20 @@ jobs:
         with:
           gradle-version: 9.3.1
 
-      # Signing key lives in keystore/ (private repo); only its password is a secret.
-      # Without the KEYSTORE_PASSWORD secret the APK is signed with a throwaway debug key.
-      - name: Use release keystore
-        if: env.KEYSTORE_PASSWORD != ''
-        run: echo "KEYSTORE_FILE=$GITHUB_WORKSPACE/keystore/hawall-release.jks" >> "$GITHUB_ENV"
+      # The signing key is only in secrets: KEYSTORE_B64 (the .jks, base64) and KEYSTORE_PASSWORD.
+      # Without them (forks, PRs from forks) the APK is signed with a throwaway debug key, which
+      # can't update an installed app, so main refuses to publish one.
+      - name: Signing key
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+            printf '%s' "$KEYSTORE_B64" | base64 -di > "$RUNNER_TEMP/release.jks"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          elif [ "$GITHUB_REF" = refs/heads/main ]; then
+            echo "::error::Add the KEYSTORE_B64 and KEYSTORE_PASSWORD secrets before publishing a release"
+            exit 1
+          else
+            echo "::warning::No signing key: this APK can't update an installed HA Wall"
+          fi
 
       - name: Build
         run: |
@@ -47,31 +60,32 @@ jobs:
             exit 1
           fi
 
-      - name: Rename APK
+      - name: Collect files
         run: |
           mkdir -p out
-          cp app/build/outputs/apk/release/*.apk out/ha-wall-${GITHUB_RUN_NUMBER}.apk
-          ls -la out
+          cp app/build/outputs/apk/release/*.apk "out/ha-wall-$BUILD_NUMBER.apk"
+          cd custom_components/hawall
+          jq --arg v "1.0.$BUILD_NUMBER" '.version = $v' manifest.json > "$RUNNER_TEMP/manifest.json"
+          mv "$RUNNER_TEMP/manifest.json" manifest.json
+          zip -qr "$GITHUB_WORKSPACE/out/hawall.zip" . -x '*__pycache__*'
+          ls -la "$GITHUB_WORKSPACE/out"
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload (builds without a release)
+        if: github.event_name != 'push'
+        uses: actions/upload-artifact@v4
         with:
-          name: ha-wall-apk
-          path: out/*.apk
+          name: ha-wall
+          path: out/*
+          retention-days: 3
 
-      - name: Release (on tags)
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: out/*.apk
-
-      # Every main build becomes a release, so the HA Wall integration can offer it as an update.
-      # Tag build-<run number> = the app's versionCode (versionName 1.0.<run number>).
-      - name: Release (main builds, for OTA from Home Assistant)
+      # One version for both: the APK (offered by the integration) and hawall.zip (for HACS).
+      - name: Release
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-${{ github.run_number }}
-          name: Build ${{ github.run_number }}
+          tag_name: 1.0.${{ env.BUILD_NUMBER }}
+          name: 1.0.${{ env.BUILD_NUMBER }}
           target_commitish: ${{ github.sha }}
           make_latest: true
-          files: out/*.apk
+          generate_release_notes: true
+          files: out/*
