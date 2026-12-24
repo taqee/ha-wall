@@ -229,7 +229,7 @@
         },
         "data": {
           "name": "Data",
-          "description": "بيانات اختيارية"
+          "description": "بيانات اختيارية للأمر، مثلاً url: /lovelace/cameras"
         }
       }
     }

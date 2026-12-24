@@ -229,7 +229,7 @@
         },
         "data": {
           "name": "Data",
-          "description": "Optional data, e.g. {\"url\": \"/lovelace/cameras\"}"
+          "description": "Optional data for the command, for example url: /lovelace/cameras"
         }
       }
     }
