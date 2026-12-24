@@ -24,7 +24,6 @@ from .const import (
     CONF_DOORBELL_PATH,
     CONF_DOORBELL_SECONDS,
     CONF_DOORBELL_SENSOR,
-    CONF_GITHUB_TOKEN,
     CONF_HUMIDITY,
     CONF_LIGHTS,
     CONF_MAX_BRIGHTNESS,
@@ -103,8 +102,6 @@ def options_schema(cur: dict[str, Any]) -> vol.Schema:
             opt(CONF_DOORBELL_CAMERA): _entity("camera"),
             opt(CONF_DOORBELL_PATH): sel.TextSelector(),
             vol.Required(CONF_DOORBELL_SECONDS, default=v(CONF_DOORBELL_SECONDS)): _number(15, 600, unit="s"),
-            # App updates from GitHub releases (one token is enough for all tablets)
-            opt(CONF_GITHUB_TOKEN): sel.TextSelector(sel.TextSelectorConfig(type=sel.TextSelectorType.PASSWORD)),
         }
     )
 
@@ -114,7 +111,7 @@ def clean(user_input: dict[str, Any]) -> dict[str, Any]:
     for k in (CONF_CHARGE_LOW, CONF_CHARGE_HIGH, CONF_MIN_BRIGHTNESS, CONF_MAX_BRIGHTNESS, CONF_MAX_LUX, CONF_OFFLINE_MINUTES, CONF_DOORBELL_SECONDS):
         if k in out:
             out[k] = int(out[k])
-    for k in OPTIONAL_ENTITIES + (CONF_ALERT_NOTIFY, CONF_GITHUB_TOKEN):
+    for k in OPTIONAL_ENTITIES + (CONF_ALERT_NOTIFY,):
         if not out.get(k):
             out.pop(k, None)
     return out

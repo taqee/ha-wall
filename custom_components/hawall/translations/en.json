@@ -28,8 +28,7 @@
           "max_lux": "Lux for full brightness",
           "offline_alert": "Alert when the tablet stops reporting",
           "offline_minutes": "Minutes without data before alerting",
-          "alert_notify": "Also notify (e.g. notify.mobile_app_taqi_phone)",
-          "github_token": "GitHub token for app updates (read-only, one tablet is enough)",
+          "alert_notify": "Also notify (e.g. notify.mobile_app_my_phone)",
           "doorbell": "Show the doorbell camera when someone rings",
           "doorbell_sensor": "Doorbell sensor (e.g. binary_sensor.door_visitor)",
           "doorbell_camera": "Doorbell camera (shown as a pop-up)",
@@ -68,8 +67,7 @@
           "max_lux": "Lux for full brightness",
           "offline_alert": "Alert when the tablet stops reporting",
           "offline_minutes": "Minutes without data before alerting",
-          "alert_notify": "Also notify (e.g. notify.mobile_app_taqi_phone)",
-          "github_token": "GitHub token for app updates (read-only, one tablet is enough)",
+          "alert_notify": "Also notify (e.g. notify.mobile_app_my_phone)",
           "doorbell": "Show the doorbell camera when someone rings",
           "doorbell_sensor": "Doorbell sensor (e.g. binary_sensor.door_visitor)",
           "doorbell_camera": "Doorbell camera (shown as a pop-up)",
@@ -124,6 +122,13 @@
       },
       "keepalive_mode": {
         "name": "Wi-Fi keep-alive"
+      },
+      "clock_language": {
+        "name": "Clock language",
+        "state": {
+          "en": "English",
+          "ar": "العربية"
+        }
       }
     },
     "switch": {

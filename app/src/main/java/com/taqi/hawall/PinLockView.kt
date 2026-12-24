@@ -28,6 +28,11 @@ class PinLockView(context: Context, private val onUnlock: () -> Unit) : FrameLay
     private var blockedUntil = 0L
     private val col = LinearLayout(context)
 
+    private val arabic = Prefs(context).clockLanguage == "ar"
+    private val PROMPT = if (arabic) "أدخل الرمز" else "Enter the code"
+    private val WRONG = if (arabic) "رمز غلط" else "Wrong code"
+    private val WAIT = if (arabic) "انتظر ٣٠ ثانية" else "Wait 30 seconds"
+
     init {
         setBackgroundColor(Color.rgb(11, 18, 38))   // same navy as the clock
         isClickable = true                          // swallow every touch: nothing reaches the page
@@ -130,8 +135,5 @@ class PinLockView(context: Context, private val onUnlock: () -> Unit) : FrameLay
     companion object {
         private const val MAX_WRONG = 5
         private const val BLOCK_MS = 30_000L
-        private const val PROMPT = "أدخل الرمز"
-        private const val WRONG = "رمز غلط"
-        private const val WAIT = "انتظر ٣٠ ثانية"
     }
 }

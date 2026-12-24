@@ -32,7 +32,7 @@ async def tablet(hass: HomeAssistant):
     hass.states.async_set("sensor.kitchen_light_level", "0")
     hass.states.async_set("sensor.kitchen_app_settings", "clock", {"brightness": 120, "clock_theme": "christmas", "clock_snow": True, "idle_clock": True, "night_start": "22:00", "night_end": "07:00", "zoom": 100})
     hass.states.async_set("switch.kitchen_tablet_relay", "off")
-    hass.states.async_set("weather.home_2", "sunny", {"temperature": 18.4, "humidity": 40})
+    hass.states.async_set("weather.home", "sunny", {"temperature": 18.4, "humidity": 40})
     hass.states.async_set("sensor.kitchen_temperature", "22.6")
     hass.states.async_set("sensor.kitchen_humidity", "45")
     hass.states.async_set("light.a", "on")
@@ -52,7 +52,7 @@ async def test_flow_and_entities(hass, tablet):
     assert r["step_id"] == "features"
     r = await hass.config_entries.flow.async_configure(r["flow_id"], {
         "relay": "switch.kitchen_tablet_relay", "charging_control": True, "charge_low": 20, "charge_high": 80,
-        "clock_cards": True, "weather": "weather.home_2", "temperature": "sensor.kitchen_temperature", "humidity": "sensor.kitchen_humidity",
+        "clock_cards": True, "weather": "weather.home", "temperature": "sensor.kitchen_temperature", "humidity": "sensor.kitchen_humidity",
         "auto_brightness": True, "min_brightness": 15, "max_brightness": 255, "max_lux": 400,
         "offline_alert": True, "offline_minutes": 15})
     assert r["type"] == "create_entry", r
@@ -158,22 +158,17 @@ async def test_update_from_github(hass, tablet, tmp_path, aioclient_mock):
     ReleaseChecker.get(hass).www = tmp_path
     (tmp_path / "ha-wall-5.apk").write_bytes(b"old")
     aioclient_mock.get("https://api.github.com/repos/taqee/ha-wall/releases/latest", json={
-        "tag_name": "build-40", "html_url": "https://github.com/taqee/ha-wall/releases/tag/build-40",
-        "assets": [{"name": "ha-wall-40.apk", "url": "https://api.github.com/repos/taqee/ha-wall/releases/assets/1"}]})
-    aioclient_mock.get("https://api.github.com/repos/taqee/ha-wall/releases/assets/1", status=302,
-                       headers={"Location": "https://objects.example/apk?sig=1"})
-    aioclient_mock.get("https://objects.example/apk?sig=1", content=b"A" * 300_000)
-    await _setup(hass, dev, github_token="tok")
+        "tag_name": "1.0.40", "html_url": "https://github.com/taqee/ha-wall/releases/tag/1.0.40",
+        "assets": [{"name": "hawall.zip", "browser_download_url": "https://github.example/hawall.zip"},
+                   {"name": "ha-wall-40.apk", "browser_download_url": "https://github.example/ha-wall-40.apk"}]})
+    aioclient_mock.get("https://github.example/ha-wall-40.apk", content=b"A" * 300_000)
+    await _setup(hass, dev)
     st = hass.states.get("update.wall_tablet_app")
     assert st.attributes["installed_version"] == "1.0.9" and st.attributes["latest_version"] == "1.0.40"
     await hass.services.async_call("update", "install", {"entity_id": "update.wall_tablet_app"}, blocking=True)
     assert fake.sent[-1][1]["data"] == {"url": "/local/ha-wall-40.apk"}
     assert (tmp_path / "ha-wall-40.apk").stat().st_size == 300_000
     assert not (tmp_path / "ha-wall-5.apk").exists()
-    # token sent to GitHub API but not to the storage URL
-    calls = aioclient_mock.mock_calls
-    assert calls[0][3]["Authorization"] == "Bearer tok"
-    assert "Authorization" not in (calls[-1][3] or {})
 
 
 async def test_doorbell(hass, tablet):
@@ -252,17 +247,42 @@ async def test_device_reregistered(hass, tablet):
     assert fake.sent[-1] == ("command_reload", {"target": [new_wh]})
 
 
-async def test_bad_token_is_visible(hass, tablet, tmp_path, aioclient_mock):
+async def test_github_error_is_visible(hass, tablet, tmp_path, aioclient_mock):
     dev, fake = tablet
-    from custom_components.hawall.releases import ReleaseChecker, clean_token
-    assert clean_token(' "Bearer github_pat_x " ') == "github_pat_x"
+    from custom_components.hawall.releases import ReleaseChecker
     ReleaseChecker.get(hass).www = tmp_path
-    aioclient_mock.get("https://api.github.com/repos/taqee/ha-wall/releases/latest", status=401)
-    await _setup(hass, dev, github_token="token github_pat_bad")
+    aioclient_mock.get("https://api.github.com/repos/taqee/ha-wall/releases/latest", status=403)
+    await _setup(hass, dev)
     st = hass.states.get("update.wall_tablet_app")
-    assert "401" in st.attributes["release_summary"]
-    assert aioclient_mock.mock_calls[0][3]["Authorization"] == "Bearer github_pat_bad"
+    assert "403" in st.attributes["release_summary"]
 
+
+async def test_old_token_is_dropped(hass, tablet):
+    dev, fake = tablet
+    entry = MockConfigEntry(domain="hawall", data={"device_id": dev.id, "room": "Kitchen"},
+                            options={"github_token": "x", "clock_cards": False})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    assert entry.options == {"clock_cards": False}
+
+
+async def test_english_cards(hass, tablet):
+    dev, fake = tablet
+    st = hass.states.get("sensor.kitchen_app_settings")
+    hass.states.async_set("sensor.kitchen_app_settings", "clock", {**st.attributes, "clock_language": "en"})
+    await _setup(hass, dev, clock_cards=True, weather="weather.home")
+    assert hass.states.get("select.wall_tablet_clock_language").state == "en"
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=10))
+    await hass.async_block_till_done()
+    cards = [kw["data"]["cards"] for m, kw in fake.sent if m == "command_clock_cards"][-1]
+    assert cards[0]["sub"] == "Sunny · Humidity 40%"
+    assert cards[1]["value"] == "2 on" and cards[1]["sub"] == "1 lights · 1 switches"
+
+
+def test_same_texts_in_both_languages():
+    from custom_components.hawall.texts import _CONDITIONS, _TEXTS
+    assert _TEXTS["en"].keys() == _TEXTS["ar"].keys()
+    assert _CONDITIONS["en"].keys() == _CONDITIONS["ar"].keys()
 
 
 async def test_update_failure_reported_by_tablet(hass, tablet, tmp_path):

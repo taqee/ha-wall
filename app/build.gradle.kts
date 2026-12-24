@@ -16,8 +16,8 @@ android {
         //  - Android 15: forced edge-to-edge; Android 16: orientation/resize locks ignored on tablets.
         // None of that helps a wall kiosk. Android 16 still installs targetSdk >= 24 without fuss.
         targetSdk = 33
-        versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = "1.0.${System.getenv("GITHUB_RUN_NUMBER") ?: "0"}"
+        versionCode = (System.getenv("BUILD_NUMBER") ?: "1").toInt()
+        versionName = "1.0.${System.getenv("BUILD_NUMBER") ?: "0"}"
 
     }
 

@@ -73,6 +73,16 @@ class Prefs(context: Context) {
         get() = sp.getString("clock_theme", "midnight")!!
         set(v) = sp.edit().putString("clock_theme", v).apply()
 
+    /** Language of the clock and the PIN keypad: "ar" or "en". Installs from before this setting stay Arabic. */
+    var clockLanguage: String
+        get() = sp.getString("clock_language", "ar")!!
+        set(v) = sp.edit().putString("clock_language", if (v == "ar") "ar" else "en").apply()
+
+    /** First start of a new install: follow the tablet's language. */
+    fun initLanguage() {
+        if (!isConfigured && !sp.contains("clock_language")) clockLanguage = java.util.Locale.getDefault().language
+    }
+
     /** Christmas theme only: falling snow + twinkling lights at ~8 fps. Off = static decorations. */
     var clockSnow: Boolean
         get() = sp.getBoolean("clock_snow", false)

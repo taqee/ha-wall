@@ -49,6 +49,7 @@ class SettingsActivity : Activity() {
     private lateinit var clockOn: CheckBox
     private lateinit var clockBri: EditText
     private lateinit var themeSel: android.widget.Spinner
+    private lateinit var langSel: android.widget.Spinner
     private lateinit var snowOn: CheckBox
     private lateinit var nightFrom: EditText
     private lateinit var nightTo: EditText
@@ -160,6 +161,12 @@ class SettingsActivity : Activity() {
             setSelection(THEMES.indexOf(prefs.clockTheme).coerceAtLeast(0))
         }
         col.addView(themeSel)
+        label("Clock language")
+        langSel = android.widget.Spinner(this).apply {
+            adapter = android.widget.ArrayAdapter(this@SettingsActivity, android.R.layout.simple_spinner_dropdown_item, listOf("English", "العربية"))
+            setSelection(if (prefs.clockLanguage == "ar") 1 else 0)
+        }
+        col.addView(langSel)
         snowOn = CheckBox(this).apply {
             text = "Christmas: falling snow + twinkling lights (uses a little CPU while the clock shows)"
             isChecked = prefs.clockSnow
@@ -167,7 +174,7 @@ class SettingsActivity : Activity() {
         col.addView(snowOn)
         label("Clock brightness 0–255")
         clockBri = field("12", prefs.clockBrightness.toString(), InputType.TYPE_CLASS_NUMBER)
-        label("Night: screen fully off from (HH:mm, empty = never) — e.g. 22:00 on the bedroom tablet")
+        label("Night: screen fully off from (HH:mm, empty = never) — e.g. 22:00 for a bedroom")
         nightFrom = field("22:00", prefs.nightStart)
         label("Night ends at (HH:mm)")
         nightTo = field("07:00", prefs.nightEnd)
@@ -269,6 +276,7 @@ class SettingsActivity : Activity() {
         prefs.waveWake = waveOn.isChecked
         prefs.idleClock = clockOn.isChecked
         prefs.clockTheme = THEMES[themeSel.selectedItemPosition]
+        prefs.clockLanguage = if (langSel.selectedItemPosition == 1) "ar" else "en"
         prefs.clockSnow = snowOn.isChecked
         prefs.clockBrightness = clockBri.text.toString().toIntOrNull() ?: 12
         prefs.nightStart = nightFrom.text.toString()

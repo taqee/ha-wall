@@ -20,6 +20,7 @@ from .const import (
     S_CHANNEL,
     S_SETTINGS,
 )
+from .texts import text
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -104,6 +105,14 @@ class Tablet:
             return {}
         return dict(st.attributes)
 
+    @property
+    def language(self) -> str:
+        """Language of the tablet's clock. App builds without the setting are Arabic only."""
+        return "en" if self.settings.get("clock_language") == "en" else "ar"
+
+    def text(self, key: str, **values: Any) -> str:
+        return text(self.language, key, **values)
+
     # ---- commands ----
 
     @property
@@ -158,8 +167,7 @@ class Tablet:
             raise HomeAssistantError("mobile_app notify service is not loaded")
         if not self.connected:
             raise HomeAssistantError(
-                f"تابلت {self.room} مو متصل بـ HA هسه (Command Channel: {self.channel_status()}). "
-                "شيك إن التطبيق شغال ومسجل دخول، أو دوس Re-register device in HA بإعداداته."
+                self.text("not_connected", room=self.room, status=self.channel_status())
             )
         kwargs: dict[str, Any] = {"target": [wh]}
         if data is not None:

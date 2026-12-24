@@ -1,4 +1,4 @@
-"""Update entity: installed HA Wall build vs the newest APK; Install = OTA via root on the tablet."""
+"""Update entity: installed HA Wall build vs the newest APK; Install = OTA on the tablet."""
 
 from __future__ import annotations
 
@@ -74,7 +74,7 @@ class AppUpdate(HaWallEntity, UpdateEntity):
         if self._install_error:
             return f"⚠️ {self._install_error}"
         if self.in_progress and self._tablet_update_result().startswith("waiting"):
-            return f"👆 اضغط Update على شاشة تابلت {self.tablet.room}"
+            return "👆 " + self.tablet.text("press_update", room=self.tablet.room)
         if err := ReleaseChecker.get(self.hass).last_error:
             return f"⚠️ {err}"
         return None
@@ -100,7 +100,7 @@ class AppUpdate(HaWallEntity, UpdateEntity):
         if version and build_number(version) != latest.build:
             raise HomeAssistantError(f"Only the newest build ({version_name(latest.build)}) can be installed")
         if not self.tablet.connected:
-            raise HomeAssistantError(f"تابلت {self.tablet.room} مو متصل بـ HA هسه، فما يكدر يستلم التحديث")
+            raise HomeAssistantError(self.tablet.text("not_connected", room=self.tablet.room, status=self.tablet.channel_status()))
         self._latest = latest
         self._install_error = None
         self._installing_since = time.monotonic()
@@ -108,7 +108,7 @@ class AppUpdate(HaWallEntity, UpdateEntity):
         self.async_write_ha_state()
         try:
             path = await checker.ensure_local(latest)
-            # The tablet downloads it from HA and installs it with root, then the app restarts
+            # The tablet downloads it from HA and installs it, then the app restarts
             # and re-registers with the new app_version.
             await self.tablet.send("command_update", {"url": path})
         except Exception as err:

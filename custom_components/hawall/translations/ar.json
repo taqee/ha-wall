@@ -28,8 +28,7 @@
           "max_lux": "الضوء (lux) اللي يوصل بيه لأعلى سطوع",
           "offline_alert": "تنبيه إذا التابلت وقف يبعث",
           "offline_minutes": "كم دقيقة بدون بيانات قبل التنبيه",
-          "alert_notify": "تنبيه إضافي للموبايل (مثلاً notify.mobile_app_taqi_phone)",
-          "github_token": "GitHub token لتحديث التطبيق (قراءة بس، يكفي على تابلت واحد)",
+          "alert_notify": "تنبيه إضافي للموبايل (مثلاً notify.mobile_app_my_phone)",
           "doorbell": "يطلع كاميرا الجرس لما أحد يدك",
           "doorbell_sensor": "سنسر الجرس (مثلاً binary_sensor.door_visitor)",
           "doorbell_camera": "كاميرا الجرس (تطلع كنافذة)",
@@ -68,8 +67,7 @@
           "max_lux": "الضوء (lux) اللي يوصل بيه لأعلى سطوع",
           "offline_alert": "تنبيه إذا التابلت وقف يبعث",
           "offline_minutes": "كم دقيقة بدون بيانات قبل التنبيه",
-          "alert_notify": "تنبيه إضافي للموبايل (مثلاً notify.mobile_app_taqi_phone)",
-          "github_token": "GitHub token لتحديث التطبيق (قراءة بس، يكفي على تابلت واحد)",
+          "alert_notify": "تنبيه إضافي للموبايل (مثلاً notify.mobile_app_my_phone)",
           "doorbell": "يطلع كاميرا الجرس لما أحد يدك",
           "doorbell_sensor": "سنسر الجرس (مثلاً binary_sensor.door_visitor)",
           "doorbell_camera": "كاميرا الجرس (تطلع كنافذة)",
@@ -124,6 +122,13 @@
       },
       "keepalive_mode": {
         "name": "إبقاء الواي فاي"
+      },
+      "clock_language": {
+        "name": "لغة الساعة",
+        "state": {
+          "en": "English",
+          "ar": "العربية"
+        }
       }
     },
     "switch": {

@@ -303,6 +303,7 @@ class ClockView(context: Context) : View(context) {
 
     private fun drawClock(cv: Canvas) {
         val now = Date()
+        val ar = Prefs(context).clockLanguage == "ar"
         val is24 = DateFormat.is24HourFormat(context)
         val right = 1790f
         val time = SimpleDateFormat(if (is24) "HH:mm" else "h:mm", Locale.US).format(now)
@@ -320,15 +321,18 @@ class ClockView(context: Context) : View(context) {
         }
         text.letterSpacing = 0f
         if (!is24) {
-            val ampm = if (Calendar.getInstance().get(Calendar.AM_PM) == Calendar.AM) "ص" else "م"
+            val ampm = run {
+                val am = Calendar.getInstance().get(Calendar.AM_PM) == Calendar.AM
+                if (ar) (if (am) "ص" else "م") else (if (am) "AM" else "PM")
+            }
             text.typeface = plexLight; text.textSize = 48f; text.color = c("#7a8794")
             cv.drawText(ampm, right, 355f, text)
         }
         text.typeface = plexLight; text.textSize = 58f; text.color = c("#aeb8c2")
-        cv.drawText(rtl(SimpleDateFormat("EEEE، d MMMM", arabic).format(now)), right, 640f, text)
+        cv.drawText(rtl(SimpleDateFormat(if (ar) "EEEE، d MMMM" else "EEEE, d MMMM", if (ar) arabic else Locale.ENGLISH).format(now)), right, 640f, text)
 
         val xmas = themeName() == "christmas"
-        val line = AppState.clockText.ifBlank { if (xmas) "ميلاد مجيد وكل عام وأنتم بخير" else greeting() }
+        val line = AppState.clockText.ifBlank { if (!xmas) greeting(ar) else if (ar) "ميلاد مجيد وكل عام وأنتم بخير" else "Merry Christmas and a Happy New Year" }
         text.typeface = plex; text.textSize = 34f; text.color = c(if (xmas) "#f2c66d" else "#5fc4cf")
         cv.drawText(rtl(line), right, 732f, text)
     }
@@ -384,10 +388,10 @@ class ClockView(context: Context) : View(context) {
         return ClockIcons.forWeather(raw.removePrefix("weather:"), night = hour >= 18 || hour < 6)
     }
 
-    private fun greeting(): String = when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
-        in 5..11 -> "صباح الخير"
-        in 12..20 -> "مساء الخير"
-        else -> "تصبح على خير"
+    private fun greeting(ar: Boolean): String = when (val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
+        in 5..11 -> if (ar) "صباح الخير" else "Good morning"
+        in 12..20 -> if (ar) "مساء الخير" else if (hour < 17) "Good afternoon" else "Good evening"
+        else -> if (ar) "تصبح على خير" else "Good night"
     }
 
     private fun hasArabic(s: String) = s.any { it in '؀'..'ۿ' }
